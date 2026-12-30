@@ -1,0 +1,620 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  SUPPORT
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum ServerStatus {
+  PROVISIONING
+  ONLINE
+  OFFLINE
+  STARTING
+  STOPPING
+  CRASHED
+  SUSPENDED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_CUSTOMER
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum HealthStatus {
+  OPERATIONAL
+  DEGRADED
+  MAJOR_OUTAGE
+  MAINTENANCE
+  OFFLINE
+}
+
+enum RecoveryStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  EXHAUSTED
+}
+
+model User {
+  id                String     @id @default(cuid())
+  username          String     @unique
+  email             String     @unique
+  passwordHash      String
+  role              UserRole   @default(USER)
+  status            UserStatus @default(PENDING_VERIFICATION)
+  emailVerifiedAt   DateTime?
+  twoFactorEnabled  Boolean    @default(false)
+  totpSecret        String?
+  totpBackupCodes   String[]   @default([])
+  theme             String     @default("system")
+  creditsCents      Int        @default(0)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  sessions        Session[]
+  loginHistory    LoginHistory[]
+  servers         Server[]
+  tickets         SupportTicket[]
+  ticketMessages  TicketMessage[]
+  notifications   Notification[]
+  preferences     UserPreference?
+  auditLogs       AuditLog[]
+  assignedTickets SupportTicket[] @relation("TicketAssignee")
+  recoveryAlerts  RecoveryAttempt[]
+  orders          Order[]
+  externalServers ExternalServer[]
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  token      String    @unique
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ip         String?
+  userAgent  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model LoginHistory {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ip        String?
+  userAgent String?
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model UserPreference {
+  id           String  @id @default(cuid())
+  userId       String  @unique
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme        String  @default("system")
+  notifications Json   @default("{}")
+}
+
+model Node {
+  id           String    @id @default(cuid())
+  name         String    @unique
+  fqdn         String    @unique
+  scheme       String    @default("https")
+  region       String    @default("")
+  location     String    @default("")
+  memoryMb     Int       @default(0)
+  diskMb       Int       @default(0)
+  cpuCores     Float     @default(0)
+  secret       String
+  agentVersion String    @default("")
+  status       HealthStatus @default(OFFLINE)
+  maintenance  Boolean   @default(false)
+  lastSeenAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  servers     Server[]
+  health      NodeHealth[]
+  orders      Order[]
+}
+
+model NodeHealth {
+  id         String   @id @default(cuid())
+  nodeId     String
+  node       Node     @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  cpuPercent Float    @default(0)
+  memPercent Float    @default(0)
+  diskPercent Float   @default(0)
+  loadAvg    Float    @default(0)
+  dockerOk   Boolean  @default(false)
+  recordedAt DateTime @default(now())
+
+  @@index([nodeId, recordedAt])
+}
+
+model ServerTemplate {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  slug           String   @unique
+  category       String   @default("game")
+  image          String
+  startupCommand String   @default("")
+  envVars        Json     @default("{}")
+  ports          Json     @default("[]")
+  minMemoryMb    Int      @default(512)
+  recommendedMemoryMb Int @default(2048)
+  minDiskMb      Int      @default(1024)
+  description    String   @default("")
+  createdAt      DateTime @default(now())
+
+  servers Server[]
+  games   Game[]
+}
+
+model Server {
+  id          String       @id @default(cuid())
+  uuid        String       @unique @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nodeId      String?
+  node        Node?        @relation(fields: [nodeId], references: [id], onDelete: SetNull)
+  templateId  String?
+  template    ServerTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  name        String
+  description String       @default("")
+  status      ServerStatus @default(PROVISIONING)
+  memoryMb    Int          @default(1024)
+  cpuPercent  Int          @default(100)
+  diskMb      Int          @default(5120)
+  allocation  Json         @default("{}")
+  environment Json         @default("{}")
+  crashRecovery Boolean    @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  metrics   ServerMetric[]
+  recoveries RecoveryAttempt[]
+
+  @@index([userId])
+  @@index([nodeId])
+  @@index([status])
+}
+
+model ServerMetric {
+  id         String   @id @default(cuid())
+  serverId   String
+  server     Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  cpuPercent Float    @default(0)
+  memoryMb   Float    @default(0)
+  diskMb     Float    @default(0)
+  netRxBytes BigInt   @default(0)
+  netTxBytes BigInt   @default(0)
+  recordedAt DateTime @default(now())
+
+  @@index([serverId, recordedAt])
+}
+
+model RecoveryAttempt {
+  id         String         @id @default(cuid())
+  serverId   String
+  server     Server         @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reason     String         @default("")
+  status     RecoveryStatus @default(PENDING)
+  attempts   Int            @default(0)
+  createdAt  DateTime       @default(now())
+  resolvedAt DateTime?
+
+  @@index([serverId, createdAt])
+}
+
+model SupportTicket {
+  id         String         @id @default(cuid())
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assigneeId String?
+  assignee   User?          @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  subject    String
+  status     TicketStatus   @default(OPEN)
+  priority   TicketPriority @default(NORMAL)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  messages TicketMessage[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model TicketMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  isStaff   Boolean       @default(false)
+  body      String
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  body        String
+  pinned      Boolean   @default(false)
+  publishedAt DateTime?
+  scheduledAt DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([publishedAt])
+}
+
+model MaintenanceWindow {
+  id          String      @id @default(cuid())
+  title       String
+  description String      @default("")
+  status      MaintenanceStatus @default(SCHEDULED)
+  startsAt    DateTime
+  endsAt      DateTime?
+  targets     Json        @default("[]")
+  createdAt   DateTime    @default(now())
+}
+
+enum MaintenanceStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum IncidentStatus {
+  INVESTIGATING
+  IDENTIFIED
+  MONITORING
+  RESOLVED
+}
+
+model Incident {
+  id          String          @id @default(cuid())
+  title       String
+  status      IncidentStatus  @default(INVESTIGATING)
+  severity    HealthStatus    @default(MAJOR_OUTAGE)
+  affected    Json            @default("[]")
+  updates     Json            @default("[]")
+  createdAt   DateTime        @default(now())
+  resolvedAt  DateTime?
+
+  @@index([status])
+}
+
+model ServiceStatus {
+  id        String       @id @default(cuid())
+  key       String       @unique
+  label     String
+  status    HealthStatus @default(OPERATIONAL)
+  message   String       @default("")
+  updatedAt DateTime     @updatedAt
+}
+
+model ServiceMetric {
+  id         String       @id @default(cuid())
+  key        String
+  status     HealthStatus
+  latencyMs  Int?
+  checkedAt  DateTime     @default(now())
+
+  @@index([key, checkedAt])
+}
+
+model NodeStatus {
+  id        String       @id @default(cuid())
+  nodeId    String       @unique
+  status    HealthStatus @default(OFFLINE)
+  message   String       @default("")
+  updatedAt DateTime     @updatedAt
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String    @default("")
+  type      String    @default("info")
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json     @default("{}")
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  type       String
+  message    String
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  priceCents  Int
+  currency    String   @default("USD")
+  interval    String   @default("month")
+  memoryMb    Int      @default(1024)
+  cpuPercent  Int      @default(100)
+  diskMb      Int      @default(5120)
+  maxServers  Int      @default(1)
+  cpuCores    Int      @default(0)
+  cpuThreads  Int      @default(0)
+  bandwidth   String   @default("")
+  regions     String[] @default([])
+  extrasPricing Json     @default("{}") // per-plan override of extra IP/RAM/storage/bandwidth prices
+  type        String   @default("vps") // vps | dedicated | game
+  active      Boolean  @default(true)
+  outOfStock  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  subscriptions Subscription[]
+  gamePlans     GamePlan[]
+  orders        Order[]
+}
+
+model Subscription {
+  id        String    @id @default(cuid())
+  userId    String
+  productId String
+  product   Product   @relation(fields: [productId], references: [id])
+  status    String    @default("active")
+  renewsAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  userId      String?
+  amountCents Int
+  currency    String   @default("USD")
+  status      String   @default("pending")
+  provider    String   @default("")
+  reference   String?
+  memo        String?
+  createdAt   DateTime @default(now())
+
+  orders      Order[]
+
+  @@index([userId, createdAt])
+}
+
+model Setting {
+  key   String @id
+  value String @default("")
+}
+
+model Game {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  description  String   @default("")
+  coverImage   String   @default("")
+  templateId   String?
+  template     ServerTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  featured     Boolean  @default(false)
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  versions  GameVersion[]
+  steps     GameConfigStep[]
+  plans     GamePlan[]
+  orders    Order[]
+}
+
+model GameVersion {
+  id        String   @id @default(cuid())
+  gameId    String
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  label     String
+  edition   String   @default("")
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+
+  @@index([gameId])
+}
+
+model GameConfigStep {
+  id          String   @id @default(cuid())
+  gameId      String
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  key         String
+  title       String
+  helpText    String   @default("")
+  type        String   @default("text") // text | select
+  required    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  options     Json     @default("[]")   // [{value,label,description,when:{stepKey,equals}}]
+  validation  Json     @default("{}")   // {minLength,maxLength,pattern,patternMessage}
+  dependsOn   Json     @default("{}")   // {stepKey, equals} — step hidden until match
+
+  @@index([gameId, sortOrder])
+}
+
+model GamePlan {
+  id          String   @id @default(cuid())
+  gameId      String
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  priceCents  Int?     // null → use product price
+  active      Boolean  @default(true)
+  popular     Boolean  @default(false)
+  sortOrder   Int      @default(0)
+
+  orders      Order[]
+
+  @@unique([gameId, productId])
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  PROVISIONING
+  PROVISIONED
+  FAILED
+  CANCELLED
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId         String?
+  game           Game?       @relation(fields: [gameId], references: [id])
+  productId      String
+  product        Product     @relation(fields: [productId], references: [id])
+  gamePlanId     String?
+  gamePlan       GamePlan?   @relation(fields: [gamePlanId], references: [id], onDelete: SetNull)
+  nodeId         String?
+  node           Node?       @relation(fields: [nodeId], references: [id], onDelete: SetNull)
+  paymentId      String?
+  payment        Payment?    @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  serverId       String?
+  name           String      @default("")
+  config         Json        @default("{}")
+  billingPeriod  String      @default("month")
+  months         Int         @default(1)
+  subtotalCents  Int         @default(0)
+  discountCents  Int         @default(0)
+  totalCents     Int         @default(0)
+  currency       String      @default("USD")
+  status         OrderStatus @default(PENDING_PAYMENT)
+  error          String      @default("")
+  promoCode      String      @default("")
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model PromoCode {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  percentOff     Int       @default(0) // 0-100
+  amountOffCents Int       @default(0) // fixed discount, whichever is larger wins
+  maxUses        Int       @default(0) // 0 = unlimited
+  uses           Int       @default(0)
+  expiresAt      DateTime?
+  active         Boolean   @default(true)
+  productIds     String[]  @default([]) // empty = works on every product
+  createdAt      DateTime  @default(now())
+}
+
+enum ExternalNodeKind {
+  VPS
+  DEDICATED
+}
+
+// External nodes host VPS/dedicated servers via a separate agent
+// (not the Docker node-agent). They never appear on the status page.
+model ExternalNode {
+  id          String           @id @default(cuid())
+  name        String
+  kind        ExternalNodeKind
+  region      String           @default("") // e.g. "Australia — Sydney" — shown to customers at checkout
+  host        String           // IP or hostname the panel connects to
+  port        Int              @default(8080)
+  token       String           // bearer token for the agent API
+  status      String           @default("unknown") // online | offline | unknown
+  lastSeenAt  DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  servers     ExternalServer[]
+
+  @@unique([name, kind])
+  @@index([kind])
+}
+
+model ExternalServer {
+  id              String        @id @default(cuid())
+  uuid            String        @unique @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  externalNodeId  String
+  externalNode    ExternalNode  @relation(fields: [externalNodeId], references: [id], onDelete: Cascade)
+  name            String
+  externalId      String        @default("") // id the agent knows this server by
+  status          String        @default("unknown") // running | stopped | unknown
+  metrics         Json?         // last metrics snapshot from the agent
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([externalNodeId])
+}
+
+model CreditTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  amountCents Int
+  reason      String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

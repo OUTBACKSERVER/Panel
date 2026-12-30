@@ -1,0 +1,29 @@
+{
+  "id": "test",
+  "name": "test",
+  "version": "1.0.0",
+  "description": "Notifies all admins when a server crashes or goes offline by checking server status every 60 seconds",
+  "permissions": [
+    {
+      "category": "panel",
+      "key": "read",
+      "name": "Read panel data"
+    },
+    {
+      "category": "panel",
+      "key": "write",
+      "name": "Write panel data"
+    },
+    {
+      "category": "http",
+      "key": "outbound",
+      "name": "Outbound HTTP requests"
+    },
+    {
+      "category": "files",
+      "key": "plugin-dir",
+      "name": "Plugin directory access"
+    }
+  ],
+  "hooks": []
+}

@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OutbackServers — Panel (`panel.outbackservers.xyz`)
 
-## Getting Started
+Customer + admin control panel. Next.js 16 (App Router, Turbopack), TypeScript,
+Tailwind CSS v4, Prisma 7 → PostgreSQL (Aiven), argon2id password hashing,
+DB-backed sessions.
 
-First, run the development server:
+## Setup
 
 ```bash
+npm install
+cp .env.example .env   # fill in DATABASE_URL etc.
+npm run db:push        # sync schema to Postgres
+npm run db:seed        # admin user, services, templates, products
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Seeded admin (first run): `admin@outbackservers.local` with a generated password
+printed to the console, or set `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Database TLS
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Aiven requires TLS. Either set `DATABASE_CA_CERT_PATH` to the project CA cert
+(recommended) or `PGSSL_INSECURE=true` for local development only.
 
-## Learn More
+## Structure
 
-To learn more about Next.js, take a look at the following resources:
+- `src/lib/` — prisma client, auth (sessions, argon2id, audit), server actions
+- `src/app/(auth)/` — login / register
+- `src/app/(panel)/` — customer + admin UI (server components + server actions)
+- `src/app/api/` — REST endpoints (`/api/status`, server metrics/console proxy)
+- `src/proxy.ts` — edge route guard (session cookie presence; real validation server-side)
+- `prisma/` — schema + seed
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Notes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Server power actions call the node agent at `{scheme}://{node.fqdn}/v1/servers/{uuid}/{action}`
+  with the node's bearer secret. Until a node agent is deployed, actions report
+  "node unreachable" honestly rather than faking state.
+- Console logs are proxied through `/api/servers/[id]/console` so node secrets
+  never reach the browser.
+- `/api/status` is public JSON for the independent status page host.

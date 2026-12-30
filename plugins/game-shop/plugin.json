@@ -1,0 +1,12 @@
+{
+  "id": "game-shop",
+  "name": "Game Shop",
+  "version": "1.0.0",
+  "description": "Adds a shop page to the sidebar listing hosting plans. Purchases happen on the main website.",
+  "permissions": ["panel.read"],
+  "ui": {
+    "nav": [
+      { "label": "Game Shop", "page": "shop" }
+    ]
+  }
+}
