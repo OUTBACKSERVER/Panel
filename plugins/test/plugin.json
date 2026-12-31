@@ -25,5 +25,52 @@
       "name": "Plugin directory access"
     }
   ],
-  "hooks": []
+  "hooks": [],
+  "config": [
+    {
+      "key": "allowedGames",
+      "label": "Allowed games",
+      "type": "games",
+      "description": "Games this plugin is allowed to connect to / manage."
+    },
+    {
+      "key": "pollInterval",
+      "label": "Poll interval (seconds)",
+      "type": "number",
+      "default": 60
+    },
+    {
+      "key": "notifyAdmins",
+      "label": "Notify admins",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "key": "mode",
+      "label": "Mode",
+      "type": "select",
+      "options": [
+        {
+          "value": "safe",
+          "label": "Safe"
+        },
+        {
+          "value": "aggressive",
+          "label": "Aggressive"
+        }
+      ],
+      "default": "safe"
+    }
+  ],
+  "ui": {
+    "serverTabs": [
+      {
+        "label": "Mods",
+        "page": "mods",
+        "games": [
+          "minecraft-java"
+        ]
+      }
+    ]
+  }
 }

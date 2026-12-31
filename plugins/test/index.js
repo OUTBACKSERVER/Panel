@@ -32,5 +32,23 @@ module.exports = {
       name: 'Server Status Monitor',
       version: '1.0.0'
     };
+  },
+
+  // Rendered inside the server manager as a "Mods" tab — only on servers
+  // whose game is in this tab's `games` list (minecraft-java here).
+  pages: {
+    mods: function(ctx) {
+      var s = ctx.server || {};
+      return {
+        title: 'Mod Manager',
+        html: '<h2>Mod Manager</h2>' +
+          '<p>Server: <strong>' + (s.name || 'unknown') + '</strong></p>' +
+          '<p>Game: <code>' + (s.gameSlug || 'unknown') + '</code></p>' +
+          '<p class="text-sm">This tab only appears on Minecraft Java servers. ' +
+          'Install mods here — this is a demo page provided by the test plugin.</p>' +
+          '<div class="card"><strong>Example mod list</strong><ul>' +
+          '<li>fabric-api — required</li><li>sodium — performance</li><li>lithium — optimization</li></ul></div>'
+      };
+    }
   }
 };

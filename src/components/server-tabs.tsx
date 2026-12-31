@@ -9,6 +9,7 @@ import {
   Settings,
   Terminal,
   Users,
+  Puzzle,
   type LucideIcon,
 } from "lucide-react";
 
@@ -20,6 +21,7 @@ const ICONS: Record<string, LucideIcon> = {
   subusers: Users,
   activity: History,
   settings: Settings,
+  plugin: Puzzle,
 };
 
 export interface TabDef {

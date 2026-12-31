@@ -1,0 +1,55 @@
+{
+  "id": "outback-plugins",
+  "name": "Outback Plugins",
+  "version": "1.1.0",
+  "description": "Browse and install Paper, Purpur and Spigot plugins from Hangar straight from the server manager.",
+  "permissions": [
+    "panel.read",
+    "http"
+  ],
+  "config": [
+    {
+      "key": "defaultLoader",
+      "label": "Default server software",
+      "type": "select",
+      "description": "Used when the server's software can't be detected automatically.",
+      "options": [
+        {
+          "value": "paper",
+          "label": "Paper"
+        },
+        {
+          "value": "purpur",
+          "label": "Purpur"
+        },
+        {
+          "value": "spigot",
+          "label": "Spigot"
+        }
+      ],
+      "default": "paper"
+    },
+    {
+      "key": "resultsPerPage",
+      "label": "Results per page",
+      "type": "number",
+      "default": 15
+    }
+  ],
+  "ui": {
+    "serverTabs": [
+      {
+        "label": "Plugins",
+        "page": "plugins",
+        "games": [
+          "minecraft-java"
+        ],
+        "loaders": [
+          "paper",
+          "purpur",
+          "spigot"
+        ]
+      }
+    ]
+  }
+}

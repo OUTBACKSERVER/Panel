@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { listPlugins, listSubmissions, readSubmissionCode } from "@/lib/plugins";
 import { PageHeader, Card, Badge, btnSecondary } from "@/components/ui";
-import { PluginToggle } from "@/components/plugin-toggle";
+import { PluginToggle, PluginRemove } from "@/components/plugin-toggle";
 import { SubmissionActions } from "@/components/submission-actions";
 import { Puzzle, Clock, Store } from "lucide-react";
 
@@ -90,7 +90,10 @@ export default async function AdminPluginsPage() {
             <Card key={p.dir} className="flex flex-wrap items-center gap-4">
               <div className="min-w-0 flex-1">
                 <div className="font-medium">
-                  {p.name} <span className="text-xs text-muted">v{p.version}</span>
+                  <a href={`/admin/plugins/${p.dir}`} className="hover:text-brand hover:underline">
+                    {p.name}
+                  </a>{" "}
+                  <span className="text-xs text-muted">v{p.version}</span>
                   {p.pending && (
                     <Badge className="ml-2 gap-1"><Clock className="h-3 w-3" />Pending approval</Badge>
                   )}
@@ -105,7 +108,10 @@ export default async function AdminPluginsPage() {
                   ))}
                 </div>
               </div>
-              <PluginToggle dir={p.dir} enabled={p.enabled} />
+              <div className="flex items-center gap-2">
+                <PluginToggle dir={p.dir} enabled={p.enabled} />
+                <PluginRemove dir={p.dir} name={p.name} />
+              </div>
             </Card>
           ))}
         </div>

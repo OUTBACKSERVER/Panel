@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession, audit } from "@/lib/auth";
 import { getSettings, SETTING_KEYS } from "@/lib/settings";
 import { canAccessServer, isServerOwnerOrStaff } from "@/lib/server-access";
+import { resolveServerGame } from "@/lib/server-game";
 import type { ServerStatus } from "@/generated/prisma/client";
 
 export type ActionResult = { ok: boolean; error?: string };
@@ -447,6 +448,65 @@ export async function updateServerSettings(
 
   await prisma.server.update({ where: { id: serverId }, data: patch });
   await audit(user.id, "server.settings.update", "server", serverId, patch, await clientIp());
+  revalidatePath(`/servers/${serverId}`);
+  return { ok: true };
+}
+
+const MINECRAFT_SOFTWARES = new Set([
+  "VANILLA", "PAPER", "PURPUR", "SPIGOT", "FABRIC", "FORGE", "NEOFORGE", "QUILT",
+]);
+const MC_VERSION_RE = /^[0-9][0-9A-Za-z.\-+]{0,31}$/;
+
+// Change the server software (Paper -> Fabric, etc.) and/or Minecraft version.
+// The node agent merges the new env into the stored spec and recreates the
+// container while keeping the world and files intact.
+export async function changeServerSoftware(
+  serverId: string,
+  software: string,
+  version: string,
+): Promise<ActionResult> {
+  const user = await getUserOrNull();
+  if (!user) return { ok: false, error: "Not authenticated" };
+
+  const type = software.trim().toUpperCase();
+  const ver = version.trim();
+  if (!MINECRAFT_SOFTWARES.has(type)) return { ok: false, error: "Unsupported software" };
+  if (!MC_VERSION_RE.test(ver)) return { ok: false, error: "Invalid version (e.g. 1.20.1)" };
+
+  const server = await prisma.server.findUnique({ where: { id: serverId }, include: { node: true } });
+  if (!server) return { ok: false, error: "Server not found" };
+  if (!isServerOwnerOrStaff(user, server)) return { ok: false, error: "Forbidden" };
+
+  const { gameSlug } = await resolveServerGame(server);
+  if (gameSlug !== "minecraft-java") {
+    return { ok: false, error: "Software changes are only supported for Minecraft Java servers" };
+  }
+  if (!server.node) return { ok: false, error: "Server has no node assigned" };
+
+  const env = {
+    TYPE: type,
+    VERSION: ver,
+    GAME_SOFTWARE: type.toLowerCase(),
+    GAME_VERSION: ver,
+  };
+
+  const r = await agentCall(server, `/v1/servers/${server.uuid}/env`, {
+    method: "POST",
+    body: JSON.stringify({ env }),
+    // First boot of a new loader can pull images / download installers.
+    timeoutMs: 300_000,
+  });
+  if (!r.ok) {
+    const detail = (r.data as { error?: string } | undefined)?.error ?? r.error ?? `agent returned ${r.status}`;
+    return { ok: false, error: `Node agent rejected the change: ${detail}` };
+  }
+
+  const current = (server.environment ?? {}) as Record<string, unknown>;
+  await prisma.server.update({
+    where: { id: serverId },
+    data: { environment: { ...current, ...env } },
+  });
+  await audit(user.id, "server.software.update", "server", serverId, { software: type, version: ver }, await clientIp());
   revalidatePath(`/servers/${serverId}`);
   return { ok: true };
 }

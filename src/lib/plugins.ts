@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 const PLUGINS_DIR = path.join(process.cwd(), "plugins");
 const STATE_FILE = path.join(PLUGINS_DIR, ".state.json");
 const UPLOADS_FILE = path.join(PLUGINS_DIR, ".uploads.json");
+const CONFIG_FILE = path.join(PLUGINS_DIR, ".config.json");
+const MAX_CONFIG_BYTES = 64 * 1024;
 
 const ALLOWED_PERMISSIONS = new Set(["panel.read", "panel.write", "notify", "http", "files"]);
 const MAX_CODE_BYTES = 200 * 1024;
@@ -33,6 +35,93 @@ function writeUploads(u: Record<string, UploadRecord>) {
   }
 }
 
+function readConfigs(): Record<string, Record<string, unknown>> {
+  try {
+    const raw = JSON.parse(readFileSync(CONFIG_FILE, "utf8")) as Record<string, unknown>;
+    const out: Record<string, Record<string, unknown>> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (v && typeof v === "object" && !Array.isArray(v)) out[k] = v as Record<string, unknown>;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function getPluginConfig(dir: string): Record<string, unknown> {
+  return readConfigs()[dir] ?? {};
+}
+
+export function setPluginConfig(dir: string, config: Record<string, unknown>) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(dir)) throw new Error("invalid plugin dir");
+  const configs = readConfigs();
+  if (Object.keys(config).length === 0) delete configs[dir];
+  else configs[dir] = config;
+  try {
+    writeFileSync(CONFIG_FILE, JSON.stringify(configs, null, 2));
+  } catch {
+    // ignore
+  }
+}
+
+export interface ConfigField {
+  key: string;
+  label: string;
+  type: "text" | "textarea" | "number" | "boolean" | "select" | "games";
+  description: string;
+  options: { value: string; label: string }[];
+  defaultValue: unknown;
+}
+
+const CONFIG_TYPES = new Set(["text", "textarea", "number", "boolean", "select", "games"]);
+
+function parseConfigFields(raw: unknown): ConfigField[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ConfigField[] = [];
+  for (const item of raw) {
+    if (out.length >= 20) break;
+    if (!item || typeof item !== "object") continue;
+    const f = item as Record<string, unknown>;
+    const key = typeof f.key === "string" && /^[a-zA-Z0-9_-]{1,40}$/.test(f.key) ? f.key : null;
+    const type = typeof f.type === "string" && CONFIG_TYPES.has(f.type) ? (f.type as ConfigField["type"]) : "text";
+    if (!key) continue;
+    out.push({
+      key,
+      label: String(f.label ?? key).slice(0, 80),
+      type,
+      description: String(f.description ?? "").slice(0, 200),
+      options: Array.isArray(f.options)
+        ? f.options
+            .filter((o): o is Record<string, unknown> => !!o && typeof o === "object")
+            .map((o) => ({ value: String(o.value ?? ""), label: String(o.label ?? o.value ?? "") }))
+            .filter((o) => o.value !== "")
+            .slice(0, 30)
+        : [],
+      defaultValue: f.default,
+    });
+  }
+  return out;
+}
+
+const PAGE_RE = /^[a-z0-9][a-z0-9/_-]{0,60}$/i;
+
+function parseServerTabs(ui: unknown): { label: string; page: string; games: string[]; loaders: string[] }[] {
+  const raw = (ui as { serverTabs?: unknown[] } | undefined)?.serverTabs;
+  if (!Array.isArray(raw)) return [];
+  const strList = (v: unknown, max: number) =>
+    Array.isArray(v) ? v.map(String).map((s) => s.toLowerCase()).filter((s) => /^[a-z0-9_-]{1,40}$/.test(s)).slice(0, max) : [];
+  return raw
+    .filter((n): n is Record<string, unknown> => !!n && typeof n === "object")
+    .filter((n) => typeof n.label === "string" && typeof n.page === "string" && PAGE_RE.test(String(n.page)))
+    .slice(0, 10)
+    .map((n) => ({
+      label: String(n.label).slice(0, 40),
+      page: String(n.page),
+      games: strList(n.games, 20),
+      loaders: strList(n.loaders, 20),
+    }));
+}
+
 export interface PluginInfo {
   id: string;
   name: string;
@@ -42,9 +131,11 @@ export interface PluginInfo {
   enabled: boolean;
   dir: string;
   nav: { label: string; page: string }[];
+  serverTabs: { label: string; page: string; games: string[]; loaders: string[] }[];
   uploaded: boolean;
   authorId: string | null;
   pending: boolean;
+  configFields: ConfigField[];
 }
 
 function readState(): Record<string, boolean> {
@@ -98,9 +189,11 @@ export function listPlugins(): PluginInfo[] {
               .filter((n) => typeof n?.label === "string" && typeof n?.page === "string")
               .map((n) => ({ label: String(n.label), page: String(n.page) }))
           : [],
+        serverTabs: parseServerTabs(manifest.ui),
         uploaded: upload !== undefined,
         authorId: upload?.authorId ?? null,
         pending: upload !== undefined && upload.approved !== true,
+        configFields: parseConfigFields(manifest.config),
       });
     } catch {
       // skip malformed manifests
@@ -216,6 +309,13 @@ function buildCleanManifest(opts: {
         .map((n) => ({ label: String(n.label).slice(0, 40), page: n.page }))
     : [];
 
+  const configFields = parseConfigFields(manifest.config);
+  const serverTabs = parseServerTabs(manifest.ui);
+  const ui = {
+    ...(nav.length ? { nav } : {}),
+    ...(serverTabs.length ? { serverTabs } : {}),
+  };
+
   return {
     id: opts.dir,
     name: String(manifest.name ?? opts.name).slice(0, 60),
@@ -224,7 +324,19 @@ function buildCleanManifest(opts: {
     permissions: Array.isArray(manifest.permissions)
       ? manifest.permissions.map(normPerm).filter((p): p is string => p !== null).slice(0, 10)
       : [],
-    ...(nav.length ? { ui: { nav } } : {}),
+    ...(configFields.length
+      ? {
+          config: configFields.map((f) => ({
+            key: f.key,
+            label: f.label,
+            type: f.type,
+            ...(f.description ? { description: f.description } : {}),
+            ...(f.options.length ? { options: f.options } : {}),
+            ...(f.defaultValue !== undefined ? { default: f.defaultValue } : {}),
+          })),
+        }
+      : {}),
+    ...(Object.keys(ui).length ? { ui } : {}),
   };
 }
 
@@ -286,6 +398,34 @@ export function approveSubmission(submissionId: string): { dir: string } {
   rmSync(src, { recursive: true, force: true });
 
   return { dir };
+}
+
+// Admin uninstalls a plugin: deletes its folder and clears state/uploads.
+export function removePlugin(dir: string) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(dir)) throw new Error("invalid plugin dir");
+  const pluginDir = path.join(PLUGINS_DIR, dir);
+  if (!existsSync(pluginDir)) throw new Error("plugin not found");
+  rmSync(pluginDir, { recursive: true, force: true });
+
+  const state = readState();
+  delete state[dir];
+  writeState(state);
+
+  const uploads = readUploads();
+  if (uploads[dir]) {
+    delete uploads[dir];
+    writeUploads(uploads);
+  }
+
+  const configs = readConfigs();
+  if (configs[dir]) {
+    delete configs[dir];
+    try {
+      writeFileSync(CONFIG_FILE, JSON.stringify(configs, null, 2));
+    } catch {
+      // ignore
+    }
+  }
 }
 
 export function rejectSubmission(submissionId: string) {
@@ -367,14 +507,39 @@ export interface PluginPageResult {
 // Render a plugin-contributed page. Plugins return { title?, html } — html is
 // injected into the panel layout. Only enabled plugins with panel.read/write
 // or no data needs should be trusted; admins install plugins deliberately.
-export async function renderPluginPage(dir: string, slug: string): Promise<PluginPageResult | null> {
+// Load an enabled plugin's module + manifest for API routes / custom calls.
+export function getPluginRuntime(dir: string): { plugin: PluginInfo; mod: PluginModule } | null {
+  const plugin = listPlugins().find((p) => p.dir === dir && p.enabled);
+  if (!plugin) return null;
+  const indexPath = path.join(PLUGINS_DIR, plugin.dir, "index.js");
+  if (!existsSync(indexPath)) return null;
+  return { plugin, mod: loadPluginModule(plugin) };
+}
+
+export function pluginContext(plugin: PluginInfo, server?: PluginServerContext): Record<string, unknown> {
+  return buildContext(plugin, server);
+}
+
+export interface PluginServerContext {
+  id: string;
+  name: string;
+  gameSlug: string | null;
+  loader: string | null;
+  version?: string | null;
+}
+
+export async function renderPluginPage(
+  dir: string,
+  slug: string,
+  server?: PluginServerContext,
+): Promise<PluginPageResult | null> {
   const plugin = listPlugins().find((p) => p.dir === dir && p.enabled);
   if (!plugin) return null;
   const indexPath = path.join(PLUGINS_DIR, plugin.dir, "index.js");
   if (!existsSync(indexPath)) return null;
 
   const mod = loadPluginModule(plugin);
-  const ctx = buildContext(plugin);
+  const ctx = buildContext(plugin, server);
   let result: unknown;
   if (mod.pages && typeof mod.pages[slug] === "function") {
     result = await mod.pages[slug](ctx);
@@ -398,6 +563,30 @@ export function pluginNavItems(): { label: string; href: string; plugin: string 
     .flatMap((p) => p.nav.map((n) => ({ label: n.label, href: `/p/${p.dir}/${n.page}`, plugin: p.name })));
 }
 
+export interface ServerTabInfo {
+  dir: string;
+  pluginName: string;
+  label: string;
+  page: string;
+}
+
+// Server-scoped plugin tabs. A tab with a `games` list only appears on servers
+// whose resolved game slug is in that list; `loaders` matches substrings of the
+// server's loader/type (e.g. "fabric", "paper"). Empty lists match everything.
+export function listServerTabs(gameSlug: string | null, loader: string | null = null): ServerTabInfo[] {
+  return listPlugins()
+    .filter((p) => p.enabled)
+    .flatMap((p) =>
+      p.serverTabs
+        .filter(
+          (t) =>
+            (t.games.length === 0 || (gameSlug !== null && t.games.includes(gameSlug))) &&
+            (t.loaders.length === 0 || (loader !== null && t.loaders.some((l) => loader.includes(l)))),
+        )
+        .map((t) => ({ dir: p.dir, pluginName: p.name, label: t.label, page: t.page })),
+    );
+}
+
 // Whitelisted builtins plugins may require — no fs/net/child_process.
 const PLUGIN_REQUIRE: Record<string, unknown> = {
   crypto,
@@ -408,13 +597,17 @@ const PLUGIN_REQUIRE: Record<string, unknown> = {
   "node:path": path,
 };
 
-function buildContext(plugin: PluginInfo): Record<string, unknown> {
+function buildContext(plugin: PluginInfo, server?: PluginServerContext): Record<string, unknown> {
   const perms = new Set(plugin.permissions);
   const logs: string[] = [];
   const ctx: Record<string, unknown> = {
     log: (msg: unknown) => logs.push(String(msg)),
-    config: {},
+    config: getPluginConfig(plugin.dir),
   };
+  if (server) {
+    ctx.server = server;
+    ctx.serverId = server.id;
+  }
   if (perms.has("panel.read") || perms.has("panel.write")) {
     ctx.panel = {
       prisma,
@@ -427,12 +620,14 @@ function buildContext(plugin: PluginInfo): Record<string, unknown> {
     };
   }
   if (perms.has("http")) {
+    const signal = () => AbortSignal.timeout(10_000);
     ctx.http = {
-      get: (url: string, opts?: RequestInit) => fetch(url, { ...opts, method: "GET" }),
+      get: (url: string, opts?: RequestInit) => fetch(url, { ...opts, method: "GET", signal: opts?.signal ?? signal() }),
       post: (url: string, body?: unknown, opts?: RequestInit) =>
         fetch(url, {
           ...opts,
           method: "POST",
+          signal: opts?.signal ?? signal(),
           headers: { "Content-Type": "application/json", ...(opts?.headers as Record<string, string> | undefined) },
           body: typeof body === "string" ? body : JSON.stringify(body ?? {}),
         }),

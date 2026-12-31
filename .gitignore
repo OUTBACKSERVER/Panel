@@ -11,3 +11,4 @@ plugins/.state.json
 plugins/.uploads.json
 plugins/*.zip
 plugins/uploads/
+plugins/.submissions/

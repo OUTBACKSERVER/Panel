@@ -15,6 +15,9 @@ import { FileManager } from "@/components/file-manager";
 import { SnapshotManager } from "@/components/snapshot-manager";
 import { SubuserManager } from "@/components/subuser-manager";
 import { ServerSettings } from "@/components/server-settings";
+import { PluginHtml } from "@/components/plugin-html";
+import { listServerTabs, renderPluginPage } from "@/lib/plugins";
+import { resolveServerGame } from "@/lib/server-game";
 import {
   ArrowLeft,
   Cpu,
@@ -46,6 +49,30 @@ export default async function ServerDetailPage({ params }: { params: Promise<{ i
   if (!(await canAccessServer(user, server))) notFound();
 
   const canManage = isServerOwnerOrStaff(user, server);
+
+  // Resolve which game/loader this server runs so plugins can target them.
+  const { gameSlug, loader, version } = await resolveServerGame(server);
+  const pluginTabDefs = await Promise.all(
+    listServerTabs(gameSlug, loader).map(async (t) => {
+      let result;
+      try {
+        result = await renderPluginPage(t.dir, t.page, { id: server.id, name: server.name, gameSlug, loader, version });
+      } catch (e) {
+        result = {
+          title: "Plugin error",
+          html: `<p class="text-sm text-red-500">${e instanceof Error ? e.message.replace(/</g, "&lt;") : "Plugin failed"}</p>`,
+        };
+      }
+      if (!result) return null;
+      return {
+        id: `plugin-${t.dir}-${t.page}`,
+        label: t.label,
+        icon: "plugin",
+        content: <PluginHtml html={result.html} />,
+      };
+    }),
+  );
+  const extraTabs = pluginTabDefs.filter((t): t is NonNullable<typeof t> => t !== null);
 
   const [latestMetrics, auditLogs] = await Promise.all([
     prisma.serverMetric.findFirst({
@@ -187,16 +214,13 @@ export default async function ServerDetailPage({ params }: { params: Promise<{ i
   const settingsTab = (
     <ServerSettings
       serverId={server.id}
-      isStaff={isStaff}
       canManage={canManage}
       initial={{
         name: server.name,
         description: server.description,
         crashRecovery: server.crashRecovery,
-        memoryMb: server.memoryMb,
-        cpuPercent: server.cpuPercent,
-        diskMb: server.diskMb,
       }}
+      software={{ gameSlug, current: loader?.toUpperCase() ?? null, version }}
     />
   );
 
@@ -225,6 +249,7 @@ export default async function ServerDetailPage({ params }: { params: Promise<{ i
           { id: "snapshots", label: "Snapshots", icon: "snapshots", content: snapshotsTab },
           { id: "subusers", label: "Subusers", icon: "subusers", content: subusersTab },
           { id: "activity", label: "Activity", icon: "activity", content: activityTab },
+          ...extraTabs,
           { id: "settings", label: "Settings", icon: "settings", content: settingsTab },
         ]}
       />

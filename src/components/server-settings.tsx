@@ -5,28 +5,46 @@ import { useRouter } from "next/navigation";
 import { Loader2, Save, Trash2 } from "lucide-react";
 import {
   serverAction,
-  updateServerResources,
   updateServerSettings,
+  changeServerSoftware,
 } from "@/lib/actions/servers";
 import { btnDanger, btnPrimary, Card, inputClass } from "@/components/ui";
+
+const SOFTWARE_OPTIONS = [
+  ["VANILLA", "Vanilla"],
+  ["PAPER", "Paper"],
+  ["PURPUR", "Purpur"],
+  ["SPIGOT", "Spigot"],
+  ["FABRIC", "Fabric"],
+  ["FORGE", "Forge"],
+  ["NEOFORGE", "NeoForge"],
+  ["QUILT", "Quilt"],
+] as const;
+
+const VERSION_SUGGESTIONS = [
+  "1.20.1", "1.20.2", "1.20.4", "1.20.6",
+  "1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.8", "1.21.11",
+  "26.1", "26.2", "26.3", "26.4", "26.4.1",
+];
 
 export function ServerSettings({
   serverId,
   initial,
-  isStaff,
   canManage,
+  software,
 }: {
   serverId: string;
-  initial: { name: string; description: string; crashRecovery: boolean; memoryMb: number; cpuPercent: number; diskMb: number };
-  isStaff: boolean;
+  initial: { name: string; description: string; crashRecovery: boolean };
   canManage: boolean;
+  software?: { gameSlug: string | null; current: string | null; version: string | null };
 }) {
+  const isMinecraftJava = software?.gameSlug === "minecraft-java";
+  const [swType, setSwType] = useState(software?.current ?? "PAPER");
+  const [swVersion, setSwVersion] = useState(software?.version ?? "1.20.1");
+  const [swPending, setSwPending] = useState(false);
   const [name, setName] = useState(initial.name);
   const [description, setDescription] = useState(initial.description);
   const [crashRecovery, setCrashRecovery] = useState(initial.crashRecovery);
-  const [memoryMb, setMemoryMb] = useState(String(initial.memoryMb));
-  const [cpuPercent, setCpuPercent] = useState(String(initial.cpuPercent));
-  const [diskMb, setDiskMb] = useState(String(initial.diskMb));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -116,53 +134,68 @@ export function ServerSettings({
         </div>
       </Card>
 
-      {isStaff && (
+      {isMinecraftJava && software && (
         <Card>
-          <h2 className="mb-1 font-semibold">Resource limits</h2>
+          <h2 className="mb-1 font-semibold">Server software</h2>
           <p className="mb-4 text-sm text-muted">
-            Applied to the running container on the node. Values are committed to billing — change plans via admin.
+            Switch between Minecraft Java loaders (Paper, Fabric, Forge…). The container is recreated with the
+            new software — your world, plugins, and mods folders are kept. The server restarts automatically.
           </p>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm text-muted">RAM (MB)</label>
-              <input
-                type="number"
-                value={memoryMb}
-                onChange={(e) => setMemoryMb(e.target.value)}
+              <label className="mb-1 block text-sm text-muted">Software</label>
+              <select
+                value={swType}
+                onChange={(e) => setSwType(e.target.value)}
+                disabled={!canManage || pending || swPending}
                 className={inputClass}
-              />
+              >
+                {SOFTWARE_OPTIONS.map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
             </div>
             <div>
-              <label className="mb-1 block text-sm text-muted">CPU (%)</label>
-              <input
-                type="number"
-                value={cpuPercent}
-                onChange={(e) => setCpuPercent(e.target.value)}
+              <label className="mb-1 block text-sm text-muted">Minecraft version</label>
+              <select
+                value={swVersion}
+                onChange={(e) => setSwVersion(e.target.value)}
+                disabled={!canManage || pending || swPending}
                 className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm text-muted">Disk (MB)</label>
-              <input
-                type="number"
-                value={diskMb}
-                onChange={(e) => setDiskMb(e.target.value)}
-                className={inputClass}
-              />
+              >
+                {!VERSION_SUGGESTIONS.includes(swVersion) && swVersion && (
+                  <option value={swVersion}>{swVersion} (current)</option>
+                )}
+                {VERSION_SUGGESTIONS.map((v) => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
             </div>
           </div>
-          <button
-            disabled={pending}
-            onClick={() =>
-              run(() =>
-                updateServerResources(serverId, Number(memoryMb), Number(cpuPercent), Number(diskMb)),
-              )
-            }
-            className={`${btnPrimary} mt-4`}
-          >
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Apply limits
-          </button>
+          {canManage && (
+            <button
+              disabled={pending || swPending}
+              onClick={() => {
+                setError(null);
+                setNotice(null);
+                setSwPending(true);
+                startTransition(async () => {
+                  const res = await changeServerSoftware(serverId, swType, swVersion);
+                  setSwPending(false);
+                  if (res.ok) {
+                    setNotice(`Switching to ${swType} ${swVersion} — the server is restarting.`);
+                    router.refresh();
+                  } else {
+                    setError(res.error ?? "Software change failed");
+                  }
+                });
+              }}
+              className={`${btnPrimary} mt-4`}
+            >
+              {swPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {swPending ? "Applying…" : "Change software"}
+            </button>
+          )}
         </Card>
       )}
 
