@@ -31,6 +31,32 @@ Aiven requires TLS. Either set `DATABASE_CA_CERT_PATH` to the project CA cert
 - `src/proxy.ts` — edge route guard (session cookie presence; real validation server-side)
 - `prisma/` — schema + seed
 
+## Plugins
+
+`plugins/<name>/` contains installable plugins (`plugin.json` + `index.js`).
+Plugins run in a sandboxed `vm` context with whitelisted requires and declared
+permissions (`panel.read|write`, `notify`, `http`, `files`).
+
+- Admin UI: `/admin/plugins` — install (zip upload or marketplace), enable/disable,
+  configure, uninstall. Per-plugin config is schema-driven via `config` fields in
+  `plugin.json` (text, textarea, number, boolean, select, games picker) and stored
+  in `plugins/.config.json`; plugins read it as `ctx.config`.
+- `ui.serverTabs` in the manifest injects tabs into the server manager, filtered
+  by `games` (game slugs) and `loaders` (e.g. `paper`, `fabric`, `forge`).
+- Plugins can export functions (e.g. `search`, `resolve`) reachable via
+  `GET/POST /api/plugins/<dir>?server=<id>` for interactive UIs.
+- Bundled plugins: `outback-mods` (Modrinth + CurseForge mod/modpack browser,
+  installs into `mods/`) and `outback-plugins` (Hangar + Modrinth Paper plugin
+  browser, installs into `plugins/`).
+
+## Server software switching
+
+The server Settings tab lets owners change Minecraft Java software
+(Vanilla/Paper/Purpur/Spigot/Fabric/Forge/NeoForge/Quilt) and version. The panel
+calls the node agent's `/v1/servers/:uuid/env` endpoint, which merges the new
+`TYPE`/`VERSION` env into the stored spec and recreates the container **keeping
+the world and files** — unlike `/reinstall`, which wipes the server directory.
+
 ## Notes
 
 - Server power actions call the node agent at `{scheme}://{node.fqdn}/v1/servers/{uuid}/{action}`
