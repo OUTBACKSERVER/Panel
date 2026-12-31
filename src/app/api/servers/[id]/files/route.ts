@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { canAccessServer } from "@/lib/server-access";
 
 export const instant = false;
 
@@ -11,7 +12,7 @@ async function authorize(id: string) {
   if (!session) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   const server = await prisma.server.findUnique({ where: { id }, include: { node: true } });
   if (!server) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
-  if (session.user.role === "USER" && server.userId !== session.user.id) {
+  if (!(await canAccessServer(session.user, server))) {
     return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   }
   if (!server.node) return { error: NextResponse.json({ error: "No node assigned" }, { status: 400 }) };

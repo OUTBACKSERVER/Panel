@@ -9,6 +9,7 @@ export const SETTING_KEYS = {
   smtpUser: "smtp.user",
   smtpPass: "smtp.pass",
   smtpFrom: "smtp.from",
+  serverCreation: "server.creationEnabled",
 } as const;
 
 export async function getSettings(keys?: string[]): Promise<Record<string, string>> {

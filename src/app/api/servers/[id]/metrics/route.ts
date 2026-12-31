@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { canAccessServer } from "@/lib/server-access";
 
 
 const RANGES: Record<string, number> = {
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
 
   const server = await prisma.server.findUnique({ where: { id } });
   if (!server) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (session.user.role === "USER" && server.userId !== session.user.id) {
+  if (!(await canAccessServer(session.user, server))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

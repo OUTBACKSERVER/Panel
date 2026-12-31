@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { canAccessServer } from "@/lib/server-access";
 import { PageHeader } from "@/components/ui";
 import { FileManager } from "@/components/file-manager";
 import { ArrowLeft } from "lucide-react";
@@ -11,14 +12,13 @@ export const instant = false;
 export default async function ServerFilesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
-  const isStaff = user.role !== "USER";
 
   const server = await prisma.server.findUnique({
     where: { id },
     include: { node: { select: { name: true } } },
   });
   if (!server) notFound();
-  if (!isStaff && server.userId !== user.id) notFound();
+  if (!(await canAccessServer(user, server))) notFound();
 
   return (
     <div>

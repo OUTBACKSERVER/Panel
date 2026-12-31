@@ -13,7 +13,9 @@ export default async function ServersPage() {
   const isStaff = user.role !== "USER";
 
   const servers = await prisma.server.findMany({
-    where: isStaff ? {} : { userId: user.id },
+    where: isStaff
+      ? {}
+      : { OR: [{ userId: user.id }, { subusers: { some: { userId: user.id } } }] },
     include: { node: true, user: { select: { username: true } } },
     orderBy: { createdAt: "desc" },
   });

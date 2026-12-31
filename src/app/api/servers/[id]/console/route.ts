@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { canAccessServer } from "@/lib/server-access";
 
 
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -13,7 +14,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     include: { node: true },
   });
   if (!server) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (session.user.role === "USER" && server.userId !== session.user.id) {
+  if (!(await canAccessServer(session.user, server))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (!server.node) return NextResponse.json({ error: "No node assigned" }, { status: 400 });

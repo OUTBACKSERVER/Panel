@@ -98,30 +98,46 @@ export async function revokeUserSessions(userId: string) {
 
 const nodeSchema = z.object({
   name: z.string().min(1).max(64),
-  fqdn: z.string().min(1).max(255),
-  scheme: z.enum(["http", "https"]).default("https"),
+  host: z.string().min(1).max(255),
+  port: z.string().regex(/^\d{1,5}$/).optional().or(z.literal("")),
+  scheme: z.enum(["http", "https"]).default("http"),
   location: z.string().max(128).default(""),
-  memoryMb: z.coerce.number().int().min(0),
-  diskMb: z.coerce.number().int().min(0),
-  cpuCores: z.coerce.number().min(0),
+  memoryMb: z.coerce.number().int().min(0).optional(),
+  diskMb: z.coerce.number().int().min(0).optional(),
+  cpuCores: z.coerce.number().min(0).optional(),
 });
 
-export async function createNode(_prev: AdminResult | null, formData: FormData): Promise<AdminResult> {
+export async function createNode(input: {
+  name: string;
+  host: string;
+  port?: string;
+  scheme?: string;
+  location?: string;
+}): Promise<{ ok: boolean; error?: string; secret?: string; nodeId?: string }> {
   await requireAdmin();
-  const parsed = nodeSchema.safeParse({
-    name: formData.get("name"),
-    fqdn: formData.get("fqdn"),
-    scheme: formData.get("scheme") || "https",
-    location: formData.get("location") || "",
-    memoryMb: formData.get("memoryMb") || 0,
-    diskMb: formData.get("diskMb") || 0,
-    cpuCores: formData.get("cpuCores") || 0,
-  });
+  const parsed = nodeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid node configuration" };
+
+  const { name, host, port, scheme, location, memoryMb, diskMb, cpuCores } = parsed.data;
+  const portNum = port ? Number(port) : 0;
+  if (portNum !== 0 && (portNum < 1 || portNum > 65535)) {
+    return { ok: false, error: "Port must be between 1 and 65535" };
+  }
+  const fqdn = portNum ? `${host}:${portNum}` : host;
 
   const secret = randomBytes(32).toString("hex");
   const node = await prisma.node.create({
-    data: { ...parsed.data, secret, status: "OFFLINE" },
+    data: {
+      name,
+      fqdn,
+      scheme,
+      location,
+      secret,
+      status: "OFFLINE",
+      memoryMb: memoryMb ?? 0,
+      diskMb: diskMb ?? 0,
+      cpuCores: cpuCores ?? 0,
+    },
   });
   await prisma.nodeStatus.upsert({
     where: { nodeId: node.id },
@@ -130,7 +146,7 @@ export async function createNode(_prev: AdminResult | null, formData: FormData):
   });
   await audit((await getSession())?.user.id ?? null, "admin.node.create", "node", node.id, { name: node.name, fqdn: node.fqdn }, await ip());
   revalidatePath("/admin/nodes");
-  return { ok: true };
+  return { ok: true, secret, nodeId: node.id };
 }
 
 export async function createLocalNode(): Promise<{ ok: boolean; error?: string; secret?: string }> {

@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSession, audit } from "@/lib/auth";
+import { getSettings, SETTING_KEYS } from "@/lib/settings";
+import { canAccessServer, isServerOwnerOrStaff } from "@/lib/server-access";
 import type { ServerStatus } from "@/generated/prisma/client";
 
 export type ActionResult = { ok: boolean; error?: string };
@@ -58,7 +60,9 @@ export async function serverAction(serverId: string, action: "start" | "stop" | 
   if (!server) return { ok: false, error: "Server not found" };
 
   const isStaff = user.role !== "USER";
-  if (!isStaff && server.userId !== user.id) return { ok: false, error: "Forbidden" };
+  // Subusers may power/reinstall but the stricter delete check below still
+  // requires ownership or staff.
+  if (!(await canAccessServer(user, server))) return { ok: false, error: "Forbidden" };
   if (server.status === "SUSPENDED" && !isStaff) return { ok: false, error: "Server is suspended" };
 
   const ip = await clientIp();
@@ -125,6 +129,11 @@ const createSchema = z.object({
 export async function createServer(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const user = await getUserOrNull();
   if (!user) return { ok: false, error: "Not authenticated" };
+  // Store-wide kill switch (website admin → Store controls). Missing = enabled.
+  const toggles = await getSettings([SETTING_KEYS.serverCreation]);
+  if (toggles[SETTING_KEYS.serverCreation] === "false") {
+    return { ok: false, error: "Server creation is currently disabled." };
+  }
   // Only staff can create servers — customers order plans via the website shop.
   if (user.role === "USER") return { ok: false, error: "Only administrators can create servers" };
   const ip = await clientIp();
@@ -283,5 +292,161 @@ export async function updateServerResources(serverId: string, memoryMb: number, 
   await audit(user.id, "server.resources.update", "server", serverId, { memoryMb, cpuPercent, diskMb }, await clientIp());
   revalidatePath(`/servers/${serverId}`);
   revalidatePath("/admin/servers");
+  return { ok: true };
+}
+
+// ---- Subusers: extra panel users granted access to a server ----
+
+export async function addServerSubuser(serverId: string, username: string): Promise<ActionResult> {
+  const user = await getUserOrNull();
+  if (!user) return { ok: false, error: "Not authenticated" };
+  const server = await prisma.server.findUnique({ where: { id: serverId } });
+  if (!server) return { ok: false, error: "Server not found" };
+  if (!isServerOwnerOrStaff(user, server)) return { ok: false, error: "Forbidden" };
+
+  const name = username.trim();
+  if (!name) return { ok: false, error: "Username required" };
+  const target = await prisma.user.findFirst({
+    where: { username: { equals: name, mode: "insensitive" } },
+    select: { id: true, username: true, role: true },
+  });
+  if (!target) return { ok: false, error: "No user with that username" };
+  if (target.id === server.userId) return { ok: false, error: "That's the server owner" };
+  if (target.role !== "USER") return { ok: false, error: "Staff already have access" };
+
+  try {
+    await prisma.serverSubuser.create({ data: { serverId, userId: target.id } });
+  } catch {
+    return { ok: false, error: "User already has access" };
+  }
+  await audit(user.id, "server.subuser.add", "server", serverId, { username: target.username }, await clientIp());
+  revalidatePath(`/servers/${serverId}`);
+  return { ok: true };
+}
+
+export async function removeServerSubuser(serverId: string, subuserId: string): Promise<ActionResult> {
+  const user = await getUserOrNull();
+  if (!user) return { ok: false, error: "Not authenticated" };
+  const server = await prisma.server.findUnique({ where: { id: serverId } });
+  if (!server) return { ok: false, error: "Server not found" };
+  if (!isServerOwnerOrStaff(user, server)) return { ok: false, error: "Forbidden" };
+
+  await prisma.serverSubuser.deleteMany({ where: { id: subuserId, serverId } });
+  await audit(user.id, "server.subuser.remove", "server", serverId, { subuserId }, await clientIp());
+  revalidatePath(`/servers/${serverId}`);
+  return { ok: true };
+}
+
+// ---- Snapshots: stored on the node, proxied through the agent ----
+
+async function agentCall(
+  server: { uuid: string; node: { fqdn: string; scheme: string; secret: string } | null },
+  path: string,
+  init: RequestInit & { timeoutMs?: number } = {},
+) {
+  if (!server.node) return { ok: false as const, status: 400, error: "No node assigned" };
+  const { timeoutMs = AGENT_TIMEOUT_MS, ...rest } = init;
+  try {
+    const res = await fetch(`${server.node.scheme}://${server.node.fqdn}${path}`, {
+      ...rest,
+      headers: { Authorization: `Bearer ${server.node.secret}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  } catch (e) {
+    return { ok: false as const, status: 502, error: e instanceof Error ? e.message : "Node unreachable" };
+  }
+}
+
+const SNAP_NAME_RE = /^[\w .\-[\]()]{1,64}$/;
+
+export async function listServerSnapshots(serverId: string) {
+  const user = await getUserOrNull();
+  if (!user) return { ok: false as const, error: "Not authenticated" };
+  const server = await prisma.server.findUnique({ where: { id: serverId }, include: { node: true } });
+  if (!server) return { ok: false as const, error: "Server not found" };
+  if (!(await canAccessServer(user, server))) return { ok: false as const, error: "Forbidden" };
+  const r = await agentCall(server, `/v1/servers/${server.uuid}/snapshots`);
+  if (!r.ok) return { ok: false as const, error: (r.data as { error?: string })?.error ?? r.error ?? "Failed to list snapshots" };
+  return { ok: true as const, snapshots: (r.data as { snapshots?: unknown[] }).snapshots ?? [] };
+}
+
+export async function createServerSnapshot(serverId: string, name: string): Promise<ActionResult> {
+  const user = await getUserOrNull();
+  if (!user) return { ok: false, error: "Not authenticated" };
+  const server = await prisma.server.findUnique({ where: { id: serverId }, include: { node: true } });
+  if (!server) return { ok: false, error: "Server not found" };
+  if (!(await canAccessServer(user, server))) return { ok: false, error: "Forbidden" };
+  const snapName = name.trim();
+  if (!SNAP_NAME_RE.test(snapName)) return { ok: false, error: "Name may only contain letters, numbers, spaces, . _ - [ ] ( )" };
+
+  const r = await agentCall(server, `/v1/servers/${server.uuid}/snapshot`, {
+    method: "POST",
+    body: JSON.stringify({ name: snapName }),
+    timeoutMs: 300_000,
+  });
+  if (!r.ok) return { ok: false, error: (r.data as { error?: string })?.error ?? r.error ?? "Snapshot failed" };
+  await audit(user.id, "server.snapshot.create", "server", serverId, { name: snapName }, await clientIp());
+  return { ok: true };
+}
+
+export async function restoreServerSnapshot(serverId: string, name: string): Promise<ActionResult> {
+  const user = await getUserOrNull();
+  if (!user) return { ok: false, error: "Not authenticated" };
+  const server = await prisma.server.findUnique({ where: { id: serverId }, include: { node: true } });
+  if (!server) return { ok: false, error: "Server not found" };
+  // Restore wipes the server's files — owner/staff only.
+  if (!isServerOwnerOrStaff(user, server)) return { ok: false, error: "Forbidden" };
+
+  const r = await agentCall(server, `/v1/servers/${server.uuid}/snapshot/restore`, {
+    method: "POST",
+    body: JSON.stringify({ name }),
+    timeoutMs: 300_000,
+  });
+  if (!r.ok) return { ok: false, error: (r.data as { error?: string })?.error ?? r.error ?? "Restore failed" };
+  await audit(user.id, "server.snapshot.restore", "server", serverId, { name }, await clientIp());
+  revalidatePath(`/servers/${serverId}`);
+  return { ok: true };
+}
+
+export async function deleteServerSnapshot(serverId: string, name: string): Promise<ActionResult> {
+  const user = await getUserOrNull();
+  if (!user) return { ok: false, error: "Not authenticated" };
+  const server = await prisma.server.findUnique({ where: { id: serverId }, include: { node: true } });
+  if (!server) return { ok: false, error: "Server not found" };
+  if (!isServerOwnerOrStaff(user, server)) return { ok: false, error: "Forbidden" };
+
+  const r = await agentCall(server, `/v1/servers/${server.uuid}/snapshot?name=${encodeURIComponent(name)}`, {
+    method: "DELETE",
+  });
+  if (!r.ok) return { ok: false, error: (r.data as { error?: string })?.error ?? r.error ?? "Delete failed" };
+  await audit(user.id, "server.snapshot.delete", "server", serverId, { name }, await clientIp());
+  return { ok: true };
+}
+
+export async function updateServerSettings(
+  serverId: string,
+  data: { name?: string; description?: string; crashRecovery?: boolean },
+): Promise<ActionResult> {
+  const user = await getUserOrNull();
+  if (!user) return { ok: false, error: "Not authenticated" };
+  const server = await prisma.server.findUnique({ where: { id: serverId } });
+  if (!server) return { ok: false, error: "Server not found" };
+  if (!isServerOwnerOrStaff(user, server)) return { ok: false, error: "Forbidden" };
+
+  const patch: { name?: string; description?: string; crashRecovery?: boolean } = {};
+  if (data.name !== undefined) {
+    const name = data.name.trim();
+    if (!name || name.length > 64) return { ok: false, error: "Name must be 1-64 characters" };
+    patch.name = name;
+  }
+  if (data.description !== undefined) patch.description = data.description.slice(0, 500);
+  if (data.crashRecovery !== undefined) patch.crashRecovery = data.crashRecovery;
+  if (Object.keys(patch).length === 0) return { ok: false, error: "Nothing to update" };
+
+  await prisma.server.update({ where: { id: serverId }, data: patch });
+  await audit(user.id, "server.settings.update", "server", serverId, patch, await clientIp());
+  revalidatePath(`/servers/${serverId}`);
   return { ok: true };
 }

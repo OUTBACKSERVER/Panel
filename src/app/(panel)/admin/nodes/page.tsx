@@ -4,7 +4,8 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Card, PageHeader } from "@/components/ui";
-import { CreateNodeForm, NodeControls } from "@/components/admin-node-controls";
+import { NodeControls } from "@/components/admin-node-controls";
+import { NodeSetupWizard } from "@/components/node-setup-wizard";
 import { HealthBadge } from "@/components/badges";
 import { effectiveNodeStatus } from "@/lib/node-status";
 
@@ -26,11 +27,8 @@ export default async function AdminNodesPage() {
       <PageHeader title="Nodes" description="Hosting nodes running the OutbackServers Node Agent" />
 
       <Card className="mb-6">
-        <h2 className="mb-4 font-semibold">Register node</h2>
-        <CreateNodeForm />
-        <p className="mt-3 text-xs text-muted">
-          After creation, install the node agent with <code className="rounded bg-border/50 px-1">install-node.sh</code> and provide the generated secret.
-        </p>
+        <h2 className="mb-4 font-semibold">Add node</h2>
+        <NodeSetupWizard />
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
