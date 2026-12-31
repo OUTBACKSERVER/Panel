@@ -7,3 +7,7 @@ dist/
 *.log
 .discord-bot-state.json
 src/generated/
+plugins/.state.json
+plugins/.uploads.json
+plugins/*.zip
+plugins/uploads/
