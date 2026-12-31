@@ -282,6 +282,9 @@ export function approveSubmission(submissionId: string): { dir: string } {
   uploads[dir] = { authorId: meta.authorId, approved: true };
   writeUploads(uploads);
 
+  // Remove the submission so it no longer shows as pending.
+  rmSync(src, { recursive: true, force: true });
+
   return { dir };
 }
 
