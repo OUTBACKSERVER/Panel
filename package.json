@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack -p 40001",
+    "dev": "next dev --webpack -p 40000",
     "build": "next build",
-    "start": "next start -p 40001",
+    "start": "next start -p 40000",
     "lint": "eslint",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
