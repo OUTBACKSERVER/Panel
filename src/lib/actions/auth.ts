@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword, createSession, destroySession, audit } from "@/lib/auth";
+import { ensureAdminUser } from "@/lib/bootstrap";
 
 export type AuthResult = { ok: boolean; error?: string; totpRequired?: boolean };
 
@@ -27,6 +28,7 @@ export async function login(_prev: AuthResult | null, formData: FormData): Promi
   const ip = hdrs.get("x-forwarded-for");
   const userAgent = hdrs.get("user-agent");
 
+  await ensureAdminUser();
   const user = await prisma.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
   const ok = user ? await verifyPassword(user.passwordHash, parsed.data.password) : false;
 
