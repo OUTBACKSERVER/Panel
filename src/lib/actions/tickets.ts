@@ -50,6 +50,22 @@ export async function createTicket(_prev: TicketResult | null, formData: FormDat
     },
   });
 
+  // Notify all support staff so new tickets show up in their notifications.
+  const staff = await prisma.user.findMany({
+    where: { role: { in: ["ADMIN", "SUPPORT"] }, id: { not: user.id } },
+    select: { id: true },
+  });
+  if (staff.length) {
+    await prisma.notification.createMany({
+      data: staff.map((s) => ({
+        userId: s.id,
+        title: "New support ticket",
+        body: `${user.username} opened "${ticket.subject}" (${ticket.category}).`,
+        type: "support",
+      })),
+    });
+  }
+
   await audit(user.id, "ticket.create", "ticket", ticket.id, { subject: ticket.subject }, await ip());
   revalidatePath("/support");
   redirect(`/support/${ticket.id}`);

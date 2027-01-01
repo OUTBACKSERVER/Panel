@@ -28,16 +28,14 @@ export default async function SupportPage() {
   return (
     <div>
       <PageHeader title="Support" description="Get help from the OutbackServers team">
-        {!isStaff && (
-          <details className="group relative">
-            <summary className={`${btnPrimary} cursor-pointer list-none`}>
-              <Plus className="h-4 w-4" /> New ticket
-            </summary>
-            <div className="absolute right-0 z-20 mt-2 w-96 max-w-[90vw] rounded-xl border border-border bg-card p-5 shadow-xl">
-              <NewTicketForm />
-            </div>
-          </details>
-        )}
+        <details className="group relative">
+          <summary className={`${btnPrimary} cursor-pointer list-none`}>
+            <Plus className="h-4 w-4" /> New ticket
+          </summary>
+          <div className="absolute right-0 z-20 mt-2 w-96 max-w-[90vw] rounded-xl border border-border bg-card p-5 shadow-xl">
+            <NewTicketForm />
+          </div>
+        </details>
       </PageHeader>
 
       {tickets.length === 0 ? (
