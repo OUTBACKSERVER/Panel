@@ -157,6 +157,14 @@ export function Sidebar({ isAdmin, username, pluginNav = [], panelName = "Outbac
         </div>
       )}
 
+      <div className="flex items-center justify-center gap-3 border-t border-border px-3 py-2 text-[11px] text-muted">
+        <Link href="/terms" onClick={() => setOpen(false)} className="hover:text-foreground hover:underline">Terms</Link>
+        <span>·</span>
+        <Link href="/privacy" onClick={() => setOpen(false)} className="hover:text-foreground hover:underline">Privacy</Link>
+        <span>·</span>
+        <Link href="/refund" onClick={() => setOpen(false)} className="hover:text-foreground hover:underline">Refunds</Link>
+      </div>
+
       <div className="border-t border-border p-3">
         <div className="truncate px-2 pb-2 text-xs text-muted">{username}</div>
         <form action={logout}>
