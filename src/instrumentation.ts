@@ -9,5 +9,7 @@ export async function register() {
     const { startOrderWorker, startExternalNodeWorker } = await import("@/lib/provisioning");
     startOrderWorker();
     startExternalNodeWorker();
+    const { startEmailWorker } = await import("@/lib/email-jobs");
+    startEmailWorker();
   }
 }

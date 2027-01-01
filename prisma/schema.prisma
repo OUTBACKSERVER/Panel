@@ -198,6 +198,12 @@ model Server {
   allocation  Json         @default("{}")
   environment Json         @default("{}")
   crashRecovery Boolean    @default(true)
+  // Email notification prefs: { crash, stateChange, recovery, backup } —
+  // missing keys default to on for crash/recovery, off otherwise.
+  notifyPrefs  Json        @default("{}")
+  // Daily scheduled restart as "HH:MM" UTC; empty string disables.
+  restartDaily String      @default("")
+  lastScheduledRestart DateTime?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 

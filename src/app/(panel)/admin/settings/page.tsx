@@ -106,7 +106,7 @@ export default async function AdminSettingsPage() {
           <div><dt className="text-muted">Audit entries</dt><dd className="font-medium">{auditCount}</dd></div>
         </dl>
         <p className="mt-4 text-xs text-muted">
-          SMTP credentials above are stored in the database and take effect once an email sender is wired up.
+          SMTP credentials above power transactional email (receipts, crash alerts, renewal reminders).
           Other secrets (API keys, node secrets) live in environment variables — never in the database.
         </p>
       </Card>

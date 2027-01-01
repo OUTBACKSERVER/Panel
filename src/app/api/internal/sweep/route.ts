@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sweepOrders, sweepExternalNodes } from "@/lib/provisioning";
+import { sweepEmails } from "@/lib/email-jobs";
 
 /**
  * Background-job endpoint for serverless hosts (Vercel etc.) where the
@@ -16,6 +17,6 @@ export async function GET(req: Request) {
   const key = new URL(req.url).searchParams.get("key");
   if (key !== secret) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  await Promise.all([sweepOrders(), sweepExternalNodes()]);
+  await Promise.all([sweepOrders(), sweepExternalNodes(), sweepEmails()]);
   return NextResponse.json({ ok: true, at: new Date().toISOString() });
 }

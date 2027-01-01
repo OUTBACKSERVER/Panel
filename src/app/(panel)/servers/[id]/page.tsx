@@ -220,6 +220,12 @@ export default async function ServerDetailPage({ params }: { params: Promise<{ i
         description: server.description,
         crashRecovery: server.crashRecovery,
       }}
+      notifyPrefs={
+        server.notifyPrefs && typeof server.notifyPrefs === "object"
+          ? (server.notifyPrefs as Record<string, boolean>)
+          : {}
+      }
+      restartDaily={server.restartDaily}
       software={{ gameSlug, current: loader?.toUpperCase() ?? null, version }}
     />
   );

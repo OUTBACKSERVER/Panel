@@ -32,11 +32,15 @@ export function ServerSettings({
   initial,
   canManage,
   software,
+  notifyPrefs,
+  restartDaily,
 }: {
   serverId: string;
   initial: { name: string; description: string; crashRecovery: boolean };
   canManage: boolean;
   software?: { gameSlug: string | null; current: string | null; version: string | null };
+  notifyPrefs?: Record<string, boolean>;
+  restartDaily?: string;
 }) {
   const isMinecraftJava = software?.gameSlug === "minecraft-java";
   const [swType, setSwType] = useState(software?.current ?? "PAPER");
@@ -45,6 +49,13 @@ export function ServerSettings({
   const [name, setName] = useState(initial.name);
   const [description, setDescription] = useState(initial.description);
   const [crashRecovery, setCrashRecovery] = useState(initial.crashRecovery);
+  const [prefs, setPrefs] = useState<Record<string, boolean>>({
+    crash: notifyPrefs?.crash ?? true,
+    stateChange: notifyPrefs?.stateChange ?? false,
+    recovery: notifyPrefs?.recovery ?? true,
+    backup: notifyPrefs?.backup ?? false,
+  });
+  const [dailyRestart, setDailyRestart] = useState(restartDaily ?? "");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -67,7 +78,14 @@ export function ServerSettings({
   const dirty =
     name !== initial.name ||
     description !== initial.description ||
-    crashRecovery !== initial.crashRecovery;
+    crashRecovery !== initial.crashRecovery ||
+    JSON.stringify(prefs) !== JSON.stringify({
+      crash: notifyPrefs?.crash ?? true,
+      stateChange: notifyPrefs?.stateChange ?? false,
+      recovery: notifyPrefs?.recovery ?? true,
+      backup: notifyPrefs?.backup ?? false,
+    }) ||
+    dailyRestart !== (restartDaily ?? "");
 
   return (
     <div className="space-y-6">
@@ -123,7 +141,15 @@ export function ServerSettings({
             <button
               disabled={pending || !dirty}
               onClick={() =>
-                run(() => updateServerSettings(serverId, { name, description, crashRecovery }))
+                run(() =>
+                  updateServerSettings(serverId, {
+                    name,
+                    description,
+                    crashRecovery,
+                    notifyPrefs: prefs,
+                    restartDaily: dailyRestart,
+                  }),
+                )
               }
               className={btnPrimary}
             >
@@ -132,6 +158,82 @@ export function ServerSettings({
             </button>
           )}
         </div>
+      </Card>
+
+      <Card>
+        <h2 className="mb-1 font-semibold">Notifications & scheduling</h2>
+        <p className="mb-4 text-sm text-muted">
+          Email alerts are sent to your account email when SMTP is configured in Admin → Settings.
+        </p>
+        <div className="space-y-3">
+          {(
+            [
+              ["crash", "Crash / offline alerts", "Email me when this server crashes or goes offline."],
+              ["recovery", "Recovery notices", "Email me when crash recovery restarts or gives up on this server."],
+              ["stateChange", "Scheduled restart notice", "Email me when the daily scheduled restart runs."],
+              ["backup", "Backup notices", "Email me when a snapshot backup completes."],
+            ] as const
+          ).map(([key, label, hint]) => (
+            <label key={key} className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={prefs[key]}
+                onChange={(e) => setPrefs((p) => ({ ...p, [key]: e.target.checked }))}
+                disabled={!canManage || pending}
+                className="mt-0.5 h-4 w-4 accent-accent"
+              />
+              <span>
+                {label}
+                <span className="block text-xs text-muted">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="mt-5 border-t border-border pt-4">
+          <label className="mb-1 block text-sm text-muted">Daily scheduled restart (UTC)</label>
+          <div className="flex items-center gap-3">
+            <input
+              type="time"
+              value={dailyRestart}
+              onChange={(e) => setDailyRestart(e.target.value)}
+              disabled={!canManage || pending}
+              className={`${inputClass} w-40`}
+            />
+            {dailyRestart && (
+              <button
+                type="button"
+                onClick={() => setDailyRestart("")}
+                disabled={!canManage || pending}
+                className="text-sm text-muted hover:text-foreground"
+              >
+                Disable
+              </button>
+            )}
+          </div>
+          <p className="mt-1.5 text-xs text-muted">
+            Restarts the server once per day at this time (UTC). Leave empty to disable. Useful for clearing memory leaks.
+          </p>
+        </div>
+        {canManage && (
+          <button
+            disabled={pending || !dirty}
+            onClick={() =>
+              run(() =>
+                updateServerSettings(serverId, {
+                  name,
+                  description,
+                  crashRecovery,
+                  notifyPrefs: prefs,
+                  restartDaily: dailyRestart,
+                }),
+              )
+            }
+            className={`${btnPrimary} mt-4`}
+          >
+            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Save notification settings
+          </button>
+        )}
       </Card>
 
       {isMinecraftJava && software && (

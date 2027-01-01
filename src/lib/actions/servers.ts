@@ -428,7 +428,13 @@ export async function deleteServerSnapshot(serverId: string, name: string): Prom
 
 export async function updateServerSettings(
   serverId: string,
-  data: { name?: string; description?: string; crashRecovery?: boolean },
+  data: {
+    name?: string;
+    description?: string;
+    crashRecovery?: boolean;
+    notifyPrefs?: Record<string, boolean>;
+    restartDaily?: string;
+  },
 ): Promise<ActionResult> {
   const user = await getUserOrNull();
   if (!user) return { ok: false, error: "Not authenticated" };
@@ -436,7 +442,14 @@ export async function updateServerSettings(
   if (!server) return { ok: false, error: "Server not found" };
   if (!isServerOwnerOrStaff(user, server)) return { ok: false, error: "Forbidden" };
 
-  const patch: { name?: string; description?: string; crashRecovery?: boolean } = {};
+  const patch: {
+    name?: string;
+    description?: string;
+    crashRecovery?: boolean;
+    notifyPrefs?: Record<string, boolean>;
+    restartDaily?: string;
+    lastScheduledRestart?: Date | null;
+  } = {};
   if (data.name !== undefined) {
     const name = data.name.trim();
     if (!name || name.length > 64) return { ok: false, error: "Name must be 1-64 characters" };
@@ -444,6 +457,23 @@ export async function updateServerSettings(
   }
   if (data.description !== undefined) patch.description = data.description.slice(0, 500);
   if (data.crashRecovery !== undefined) patch.crashRecovery = data.crashRecovery;
+  if (data.notifyPrefs !== undefined) {
+    const allowed = ["crash", "stateChange", "recovery", "backup"];
+    const clean: Record<string, boolean> = {};
+    for (const k of allowed) {
+      const v = data.notifyPrefs[k];
+      if (typeof v === "boolean") clean[k] = v;
+    }
+    patch.notifyPrefs = clean;
+  }
+  if (data.restartDaily !== undefined) {
+    const v = data.restartDaily.trim();
+    if (v !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) {
+      return { ok: false, error: "Restart time must be HH:MM (UTC) or empty." };
+    }
+    if (v !== server.restartDaily) patch.lastScheduledRestart = null;
+    patch.restartDaily = v;
+  }
   if (Object.keys(patch).length === 0) return { ok: false, error: "Nothing to update" };
 
   await prisma.server.update({ where: { id: serverId }, data: patch });

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sendEmail, emailLayout } from "@/lib/email";
+import { notifyPref } from "@/lib/email-jobs";
 
 export const instant = false;
 
@@ -69,7 +71,7 @@ export async function POST(req: NextRequest) {
   if (uuids.length > 0) {
     const servers = await prisma.server.findMany({
       where: { nodeId: node.id, uuid: { in: uuids } },
-      select: { id: true, uuid: true, status: true, userId: true, name: true },
+      select: { id: true, uuid: true, status: true, userId: true, name: true, notifyPrefs: true, user: { select: { email: true } } },
     });
     for (const s of servers) {
       const st = serverStates[s.uuid];
@@ -92,6 +94,17 @@ export async function POST(req: NextRequest) {
           await prisma.recoveryAttempt.create({
             data: { serverId: s.id, userId: s.userId, reason: `container ${st}`, status: "PENDING" },
           });
+          if (notifyPref(s.notifyPrefs, "crash", true) && s.user.email) {
+            void sendEmail(
+              s.user.email,
+              `Server ${next === "CRASHED" ? "crashed" : "went offline"}: ${s.name}`,
+              emailLayout(
+                `Server ${next === "CRASHED" ? "crashed" : "went offline"}`,
+                `<p><strong>${s.name}</strong> on ${node.name} is now <strong>${next.toLowerCase()}</strong>.</p>
+                 <p>Crash recovery may restart it automatically. You can check the console in your panel.</p>`,
+              ),
+            ).catch(() => {});
+          }
         }
       }
     }
@@ -103,7 +116,7 @@ export async function POST(req: NextRequest) {
     if (!ev?.uuid || !ev?.result) continue;
     const server = await prisma.server.findFirst({
       where: { nodeId: node.id, uuid: String(ev.uuid) },
-      select: { id: true, userId: true, name: true },
+      select: { id: true, userId: true, name: true, notifyPrefs: true, user: { select: { email: true } } },
     });
     if (!server) continue;
 
@@ -144,6 +157,16 @@ export async function POST(req: NextRequest) {
           type: "server",
         },
       });
+      if (notifyPref(server.notifyPrefs, "recovery", true) && server.user.email) {
+        void sendEmail(
+          server.user.email,
+          `Server recovered: ${server.name}`,
+          emailLayout(
+            "Server recovered",
+            `<p><strong>${server.name}</strong> crashed and was automatically restarted by the node agent.</p>`,
+          ),
+        ).catch(() => {});
+      }
     } else if (result === "exhausted") {
       await prisma.notification.create({
         data: {
@@ -153,6 +176,16 @@ export async function POST(req: NextRequest) {
           type: "server",
         },
       });
+      if (notifyPref(server.notifyPrefs, "crash", true) && server.user.email) {
+        void sendEmail(
+          server.user.email,
+          `Crash recovery suspended: ${server.name}`,
+          emailLayout(
+            "Crash recovery suspended",
+            `<p><strong>${server.name}</strong> entered a crash loop. Automatic recovery is suspended — please check the server or contact support.</p>`,
+          ),
+        ).catch(() => {});
+      }
     } else if (result === "failed") {
       await prisma.notification.create({
         data: {
