@@ -66,7 +66,7 @@ export async function applyUpdate(): Promise<{ ok: boolean; log: string; error?:
 
   try {
     await step("git pull", "git pull --ff-only");
-    await step("npm install", "npm install", 600_000);
+    await step("npm install", "npm install --include=dev", 600_000);
     await step("prisma generate", "npx prisma generate", 120_000).catch(() => logs.push("(no prisma schema — skipped)"));
     await step("build", "npm run build", 900_000);
     return { ok: true, log: logs.join("\n") };
