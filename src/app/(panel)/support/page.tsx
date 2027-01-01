@@ -4,7 +4,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Card, PageHeader, btnPrimary } from "@/components/ui";
-import { TicketStatusBadge, PriorityBadge } from "@/components/badges";
+import { TicketStatusBadge, PriorityBadge, CategoryBadge } from "@/components/badges";
 import { NewTicketForm } from "@/components/new-ticket-form";
 import { formatDate } from "@/lib/utils";
 import { LifeBuoy, Plus } from "lucide-react";
@@ -62,9 +62,12 @@ export default async function SupportPage() {
               {tickets.map((t) => (
                 <tr key={t.id} className="border-b border-border last:border-0 hover:bg-border/20">
                   <td className="px-5 py-3">
-                    <Link href={`/support/${t.id}`} className="font-medium hover:text-accent">
-                      {t.subject}
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      <Link href={`/support/${t.id}`} className="font-medium hover:text-accent">
+                        {t.subject}
+                      </Link>
+                      <CategoryBadge category={t.category} />
+                    </div>
                   </td>
                   {isStaff && <td className="px-5 py-3 text-muted">{t.user.username}</td>}
                   <td className="px-5 py-3"><TicketStatusBadge status={t.status} /></td>

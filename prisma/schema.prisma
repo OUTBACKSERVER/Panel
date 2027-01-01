@@ -260,6 +260,7 @@ model SupportTicket {
   assigneeId String?
   assignee   User?          @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   subject    String
+  category   String         @default("general")
   status     TicketStatus   @default(OPEN)
   priority   TicketPriority @default(NORMAL)
   createdAt  DateTime       @default(now())

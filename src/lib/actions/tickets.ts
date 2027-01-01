@@ -15,10 +15,13 @@ async function ip() {
   return h.get("x-forwarded-for") ?? undefined;
 }
 
+const TICKET_CATEGORIES = ["general", "billing", "refund", "technical", "account", "abuse", "other"] as const;
+
 const createSchema = z.object({
   subject: z.string().min(4).max(200),
   body: z.string().min(10).max(10000),
   priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).default("NORMAL"),
+  category: z.enum(TICKET_CATEGORIES).default("general"),
 });
 
 export async function createTicket(_prev: TicketResult | null, formData: FormData): Promise<TicketResult> {
@@ -30,6 +33,7 @@ export async function createTicket(_prev: TicketResult | null, formData: FormDat
     subject: formData.get("subject"),
     body: formData.get("body"),
     priority: formData.get("priority") || "NORMAL",
+    category: formData.get("category") || "general",
   });
   if (!parsed.success) return { ok: false, error: "Subject (4+ chars) and message (10+ chars) required." };
 
@@ -37,6 +41,7 @@ export async function createTicket(_prev: TicketResult | null, formData: FormDat
     data: {
       userId: user.id,
       subject: parsed.data.subject,
+      category: parsed.data.category,
       priority: parsed.data.priority,
       status: "OPEN",
       messages: {

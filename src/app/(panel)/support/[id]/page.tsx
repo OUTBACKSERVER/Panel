@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Card, PageHeader } from "@/components/ui";
-import { TicketStatusBadge, PriorityBadge } from "@/components/badges";
+import { TicketStatusBadge, PriorityBadge, CategoryBadge } from "@/components/badges";
 import { ReplyForm, TicketAdminControls } from "@/components/ticket-controls";
 import { formatDate } from "@/lib/utils";
 import { ArrowLeft } from "lucide-react";
@@ -49,6 +49,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         description={`Opened by ${ticket.user.username} · ${formatDate(ticket.createdAt)}`}
       >
         <div className="flex items-center gap-2">
+          <CategoryBadge category={ticket.category} />
           <TicketStatusBadge status={ticket.status} />
           <PriorityBadge priority={ticket.priority} />
         </div>

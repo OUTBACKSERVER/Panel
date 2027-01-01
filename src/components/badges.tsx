@@ -74,3 +74,36 @@ export function PriorityBadge({ priority }: { priority: TicketPriority }) {
     </span>
   );
 }
+
+export const TICKET_CATEGORIES = [
+  { value: "general", label: "General Support" },
+  { value: "billing", label: "Billing Question" },
+  { value: "refund", label: "Refund Request" },
+  { value: "technical", label: "Technical Issue" },
+  { value: "account", label: "Account Issue" },
+  { value: "abuse", label: "Abuse Report" },
+  { value: "other", label: "Other" },
+] as const;
+
+export type TicketCategory = (typeof TICKET_CATEGORIES)[number]["value"];
+
+export const ticketCategoryLabel = (c: string) =>
+  TICKET_CATEGORIES.find((t) => t.value === c)?.label ?? c;
+
+const categoryStyles: Record<string, string> = {
+  general: "bg-slate-500/15 text-slate-500",
+  billing: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  refund: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
+  technical: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
+  account: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-400",
+  abuse: "bg-red-500/15 text-red-600 dark:text-red-400",
+  other: "bg-zinc-500/15 text-zinc-500",
+};
+
+export function CategoryBadge({ category }: { category: string }) {
+  return (
+    <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium", categoryStyles[category] ?? categoryStyles.other)}>
+      {ticketCategoryLabel(category)}
+    </span>
+  );
+}

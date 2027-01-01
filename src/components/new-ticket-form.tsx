@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { createTicket, type TicketResult } from "@/lib/actions/tickets";
 import { inputClass, btnPrimary } from "@/components/ui";
+import { TICKET_CATEGORIES } from "@/components/badges";
 
 export function NewTicketForm() {
   const [state, formAction, pending] = useActionState<TicketResult | null, FormData>(createTicket, null);
@@ -17,6 +18,14 @@ export function NewTicketForm() {
       <div>
         <label className="mb-1 block text-sm font-medium">Subject</label>
         <input name="subject" required minLength={4} maxLength={200} className={inputClass} placeholder="What's going on?" />
+      </div>
+      <div>
+        <label className="mb-1 block text-sm font-medium">Category</label>
+        <select name="category" className={inputClass} defaultValue="general">
+          {TICKET_CATEGORIES.map((c) => (
+            <option key={c.value} value={c.value}>{c.label}</option>
+          ))}
+        </select>
       </div>
       <div>
         <label className="mb-1 block text-sm font-medium">Priority</label>
