@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canAccessServer } from "@/lib/server-access";
+import { resolveServerGame } from "@/lib/server-game";
 import { PageHeader } from "@/components/ui";
 import { FileManager } from "@/components/file-manager";
 import { ArrowLeft } from "lucide-react";
@@ -20,6 +21,9 @@ export default async function ServerFilesPage({ params }: { params: Promise<{ id
   if (!server) notFound();
   if (!(await canAccessServer(user, server))) notFound();
 
+  const game = await resolveServerGame(server);
+  const isMinecraftJava = game.gameSlug === "minecraft-java";
+
   return (
     <div>
       <Link href={`/servers/${server.id}`} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-foreground">
@@ -30,7 +34,7 @@ export default async function ServerFilesPage({ params }: { params: Promise<{ id
         description={`${server.name} · ${server.node?.name ?? "no node"} · /server volume`}
       />
       {server.node ? (
-        <FileManager serverId={server.id} />
+        <FileManager serverId={server.id} worldUpload={isMinecraftJava} />
       ) : (
         <p className="text-sm text-muted">No node assigned — file manager unavailable.</p>
       )}

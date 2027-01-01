@@ -46,15 +46,18 @@ function base64(buf: ArrayBuffer) {
   return btoa(s);
 }
 
-export function FileManager({ serverId }: { serverId: string }) {
+export function FileManager({ serverId, worldUpload = false }: { serverId: string; worldUpload?: boolean }) {
   const [path, setPath] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [editor, setEditor] = useState<{ path: string; content: string; dirty: boolean; saving: boolean } | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [worldUploading, setWorldUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const worldInput = useRef<HTMLInputElement>(null);
 
   const loadDir = useCallback(
     async (p: string) => {
@@ -178,6 +181,40 @@ export function FileManager({ serverId }: { serverId: string }) {
     loadDir(path);
   };
 
+  const uploadWorld = async (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f) return;
+    if (!/\.zip$/i.test(f.name)) {
+      setError("World upload must be a .zip file");
+      return;
+    }
+    if (!confirm(`Upload "${f.name}" as the server world? This replaces the existing "world" folder — the server will restart if it's online.`)) return;
+    setWorldUploading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/servers/${serverId}/world?dir=world`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: f,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        setError(data.error ?? "World upload failed");
+      } else {
+        setNotice(
+          `World uploaded — ${data.files ?? "?"} files extracted.${data.restarted ? " Server restarted." : " Restart the server to load the new world."}`,
+        );
+        loadDir("world");
+      }
+    } catch {
+      setError("Node unreachable");
+    } finally {
+      setWorldUploading(false);
+      if (worldInput.current) worldInput.current.value = "";
+    }
+  };
+
   const sorted = [...entries].sort((a, b) =>
     a.type === b.type ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1,
   );
@@ -204,6 +241,12 @@ export function FileManager({ serverId }: { serverId: string }) {
             {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             Upload
           </button>
+          {worldUpload && (
+            <button onClick={() => worldInput.current?.click()} disabled={worldUploading} className={btnSecondary} title="Upload a world .zip — replaces the world folder">
+              {worldUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              World .zip
+            </button>
+          )}
           <input
             ref={fileInput}
             type="file"
@@ -211,8 +254,20 @@ export function FileManager({ serverId }: { serverId: string }) {
             className="hidden"
             onChange={(e) => uploadFiles(e.target.files)}
           />
+          <input
+            ref={worldInput}
+            type="file"
+            accept=".zip"
+            className="hidden"
+            onChange={(e) => uploadWorld(e.target.files)}
+          />
         </div>
 
+        {notice && (
+          <div className="mx-4 mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-600 dark:text-emerald-400">
+            {notice}
+          </div>
+        )}
         {error && (
           <div className="mx-4 mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
             {error}
