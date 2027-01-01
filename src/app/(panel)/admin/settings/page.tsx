@@ -6,6 +6,7 @@ import { getSettings, SETTING_KEYS } from "@/lib/settings";
 import { Card, PageHeader } from "@/components/ui";
 import { ServiceStatusControls } from "@/components/admin-settings-controls";
 import { UpdateCard } from "@/components/update-card";
+import { NodeUpdatesCard } from "@/components/node-updates-card";
 import { PanelSettingsForm, SmtpSettingsForm } from "@/components/settings-forms";
 import type { HealthStatus } from "@/generated/prisma/client";
 import { Palette, Mail, Activity, BarChart3 } from "lucide-react";
@@ -21,12 +22,16 @@ export default async function AdminSettingsPage() {
   const user = await requireRole("ADMIN");
   void user;
 
-  const [existing, settings, userCount, serverCount, auditCount] = await Promise.all([
+  const [existing, settings, userCount, serverCount, auditCount, nodes] = await Promise.all([
     prisma.serviceStatus.findMany(),
     getSettings(),
     prisma.user.count(),
     prisma.server.count(),
     prisma.auditLog.count(),
+    prisma.node.findMany({
+      select: { id: true, name: true, fqdn: true, location: true, agentVersion: true, status: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
   const byKey = new Map(existing.map((s) => [s.key, s]));
 
@@ -87,6 +92,8 @@ export default async function AdminSettingsPage() {
       </Card>
 
       <UpdateCard />
+
+      <NodeUpdatesCard nodes={nodes} />
 
       <Card>
         <div className="mb-4 flex items-center gap-2">
