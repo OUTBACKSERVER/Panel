@@ -207,6 +207,49 @@ async function wlSync(ctx, p) {
   return res;
 }
 
+// Diagnostics: report which wiring the plugin can actually reach —
+// node agent, file API, server.properties, whitelist.json, icon.
+async function diag(ctx) {
+  var out = { ok: true, checks: [] };
+  function add(name, ok, detail) {
+    out.checks.push({ name: name, ok: !!ok, detail: detail || "" });
+  }
+  var server;
+  try {
+    server = await getServer(ctx);
+    add("Panel database", true, "server row found");
+  } catch (e) {
+    add("Panel database", false, String(e && e.message || e));
+    return out;
+  }
+  add("Node assigned", !!server.node, server.node ? server.node.name : "no node");
+  if (!server.node) return out;
+  add("Node agent", server.node.lastSeenAt ? true : false,
+    server.node.lastSeenAt ? "last seen " + new Date(server.node.lastSeenAt).toISOString().slice(0, 16).replace("T", " ") + "Z" : "never seen");
+
+  // Agent reachability + file API probe.
+  try {
+    var health = await agentCall(ctx, server, "GET", "/health");
+    add("Agent API", health && health.ok !== false, "responding");
+  } catch (e) {
+    add("Agent API", false, String(e && e.message || e).slice(0, 120));
+    return out;
+  }
+
+  var files = ["server.properties", "whitelist.json", "server-icon.png", "eula.txt"];
+  try {
+    var d = await agentCall(ctx, server, "GET", "/v1/servers/" + server.uuid + "/files?path=");
+    var names = (d.entries || []).map(function (e) { return e.name; });
+    for (var i = 0; i < files.length; i++) {
+      var has = names.indexOf(files[i]) !== -1;
+      add("File: " + files[i], has, has ? "present" : "missing");
+    }
+  } catch (e) {
+    add("File API", false, String(e && e.message || e).slice(0, 120));
+  }
+  return out;
+}
+
 // ---------- page ----------
 
 var CSS =
@@ -226,13 +269,26 @@ var CSS =
   ".mx-wl .uuid{color:var(--muted,#8b93a3);font-size:11px;font-family:monospace}" +
   ".mx-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}" +
   "textarea.mx-in{width:100%;min-height:90px;font-family:inherit}" +
-  ".mx-icon{width:64px;height:64px;border-radius:8px;border:1px solid var(--border,#232b36);object-fit:cover;background:#000}";
+  ".mx-icon{width:64px;height:64px;border-radius:8px;border:1px solid var(--border,#232b36);object-fit:cover;background:#000}" +
+  ".mx-checks{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}" +
+  ".mx-checks li{display:flex;align-items:center;gap:9px;font-size:13px;padding:7px 10px;border:1px solid var(--border,#232b36);border-radius:8px;background:var(--bg,#0b0f14)}" +
+  ".mx-checks .st{width:9px;height:9px;border-radius:50%;flex:none}" +
+  ".mx-checks .st.ok{background:#34d399;box-shadow:0 0 6px #34d39988}" +
+  ".mx-checks .st.bad{background:#ef4444}" +
+  ".mx-checks .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+  ".mx-checks .dt{color:var(--muted,#8b93a3);font-size:11px;flex:none}" +
+  ".mx-checks .sum{margin-left:auto;font-size:11px;color:var(--muted,#8b93a3);flex:none}";
 
 function page(ctx) {
   return {
     title: "Minecraft Extras",
     html:
       '<style>' + CSS + '</style>' +
+      '<div class="mx-card"><h3>Wiring</h3>' +
+      '<p class="hint">Live check of everything this tab connects to — node agent, file API and the files each feature uses.</p>' +
+      '<ul class="mx-checks" id="mx-diag"><li><span class="st"></span><span class="nm">Checking…</span></li></ul>' +
+      '<div class="mx-msg" id="mx-diag-msg"></div></div>' +
+
       '<div class="mx-card"><h3>Server MOTD</h3>' +
       '<p class="hint">The message shown in the server list. Supports § color codes and \n for line breaks. Requires a restart to apply.</p>' +
       '<div class="mx-row"><input id="mx-motd" class="mx-in" style="flex:1;min-width:220px" maxlength="120" placeholder="Loading…" />' +
@@ -282,6 +338,23 @@ function page(ctx) {
       '  return fetch(FILES, {method:"PUT",headers:{"Content-Type":"application/json"},' +
       '    body: JSON.stringify({path:path, content:content, encoding:encoding})}).then(function(r){return r.json();});}' +
       'function restartIf(on){if(on){call("power",{action:"restart"}).catch(function(){});}}' +
+      'function fmtMb(mb){mb=Number(mb)||0;if(mb>=1024)return (mb/1024).toFixed(mb%1024?1:0)+" GB";return mb+" MB";}' +
+
+      // ---- wiring diagnostics ----' +
+      'call("diag").then(function(d){' +
+      '  var ul = $("mx-diag"); ul.innerHTML = "";' +
+      '  if(!d || !d.checks){ ul.innerHTML = \'<li><span class="st bad"></span><span class="nm">Diagnostics unavailable</span></li>\'; return; }' +
+      '  var pass = 0;' +
+      '  d.checks.forEach(function(c){' +
+      '    var li = document.createElement("li");' +
+      '    li.innerHTML = \'<span class="st \'+(c.ok?"ok":"bad")+\'"></span>\' +' +
+      '      \'<span class="nm">\'+c.name+\'</span>\' +' +
+      '      \'<span class="dt">\'+(c.detail||"")+\'</span>\';' +
+      '    if(c.ok) pass++;' +
+      '    ul.appendChild(li);' +
+      '  });' +
+      '  msg("mx-diag-msg", pass + "/" + d.checks.length + " checks passing", pass === d.checks.length);' +
+      '}).catch(function(){ $("mx-diag").innerHTML = \'<li><span class="st bad"></span><span class="nm">Diagnostics request failed</span></li>\'; });' +
 
       // ---- MOTD ----' +
       'readFile("server.properties").then(function(d){' +
@@ -403,6 +476,7 @@ function page(ctx) {
 
 module.exports = {
   pages: { extras: page },
+  diag: diag,
   info: info,
   resize: resize,
   power: power,
