@@ -228,7 +228,7 @@ var CSS =
   "textarea.mx-in{width:100%;min-height:90px;font-family:inherit}" +
   ".mx-icon{width:64px;height:64px;border-radius:8px;border:1px solid var(--border,#232b36);object-fit:cover;background:#000}";
 
-function page() {
+function page(ctx) {
   return {
     title: "Minecraft Extras",
     html:
