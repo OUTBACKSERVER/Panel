@@ -210,63 +210,55 @@ async function wlSync(ctx, p) {
 // ---------- page ----------
 
 var CSS =
-  ".mx-wrap{max-width:860px}" +
-  ".mx-hero{position:relative;overflow:hidden;border-radius:16px;padding:26px 24px;margin-bottom:20px;" +
-  "background:linear-gradient(135deg,#0e1a2b 0%,#101a12 55%,#0b0f14 100%);border:1px solid #1f2f3d}" +
-  ".mx-hero::before{content:'';position:absolute;top:-60px;right:-40px;width:220px;height:220px;border-radius:50%;" +
-  "background:radial-gradient(circle,rgba(52,211,153,.14),transparent 70%)}" +
-  ".mx-hero::after{content:'';position:absolute;bottom:-70px;left:30%;width:200px;height:200px;border-radius:50%;" +
-  "background:radial-gradient(circle,rgba(91,140,255,.12),transparent 70%)}" +
-  ".mx-hero h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em;position:relative}" +
-  ".mx-hero .sub{margin:4px 0 0;font-size:13px;color:#8b93a3;position:relative}" +
-  ".mx-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;position:relative}" +
-  ".mx-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);" +
-  "border-radius:999px;padding:5px 12px;font-size:12px;color:#c7cedb}" +
-  ".mx-chip b{color:#fff;font-weight:600}" +
-  ".mx-chip .dot{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399}" +
-  ".mx-chip .dot.off{background:#64748b;box-shadow:none}" +
-  ".mx-card{position:relative;background:linear-gradient(180deg,#11161d,#0e1319);border:1px solid #1f2937;border-radius:14px;" +
-  "padding:20px 22px;margin-bottom:16px;overflow:hidden}" +
-  ".mx-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,#34d399,#5b8cff);opacity:.7}" +
-  ".mx-card h3{margin:0 0 3px;font-size:15px;font-weight:650;display:flex;align-items:center;gap:9px}" +
-  ".mx-card h3 .ic{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;" +
-  "background:rgba(91,140,255,.12);border:1px solid rgba(91,140,255,.25);flex:none}" +
-  ".mx-card h3 .ic svg{width:14px;height:14px;stroke:#7ea6ff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}" +
-  ".mx-card p.hint{margin:0 0 16px;font-size:12.5px;color:#8b93a3;line-height:1.55}" +
-  ".mx-card p.hint code,.mx-wl code{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:5px;padding:1px 6px;font-size:11.5px}" +
-  ".mx-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}" +
-  ".mx-in{background:#0a0e13;border:1px solid #273244;border-radius:10px;color:#e6eaf2;padding:9px 12px;font-size:14px;min-width:0;transition:border-color .15s,box-shadow .15s}" +
-  ".mx-in:focus{outline:none;border-color:#5b8cff;box-shadow:0 0 0 3px rgba(91,140,255,.15)}" +
-  ".mx-btn{background:linear-gradient(135deg,#5b8cff,#4361e0);color:#fff;border:0;border-radius:10px;padding:9px 18px;font-size:13.5px;font-weight:600;cursor:pointer;transition:filter .15s,transform .1s}" +
-  ".mx-btn:hover{filter:brightness(1.12)}.mx-btn:active{transform:translateY(1px)}" +
-  ".mx-btn:disabled{opacity:.45;cursor:default;filter:none;transform:none}" +
-  ".mx-btn.ghost{background:rgba(255,255,255,.04);border:1px solid #2a3648;color:#c7cedb}" +
-  ".mx-btn.ghost:hover{background:rgba(255,255,255,.08);filter:none}" +
-  ".mx-btn.danger{background:transparent;border:1px solid rgba(239,68,68,.5);color:#f87171}" +
-  ".mx-btn.danger:hover{background:rgba(239,68,68,.1);filter:none}" +
-  ".mx-msg{font-size:13px;margin-top:12px;min-height:1.1em;font-weight:500}" +
-  ".mx-msg.err{color:#f87171}.mx-msg.ok{color:#34d399}" +
-  ".mx-msg.busy{color:#7ea6ff}" +
-  ".mx-wl{list-style:none;margin:14px 0 0;padding:0;max-height:300px;overflow:auto;border:1px solid #1f2937;border-radius:10px;background:#0a0e13}" +
-  ".mx-wl li{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-bottom:1px solid #161d27;font-size:14px}" +
+  ".mx-wrap{max-width:760px}" +
+  ".mx-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}" +
+  ".mx-top h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}" +
+  ".mx-top .sp{flex:1}" +
+  ".mx-chip{display:inline-flex;align-items:center;gap:5px;background:#11161d;border:1px solid #1f2937;border-radius:999px;padding:3px 10px;font-size:11.5px;color:#aab3c2}" +
+  ".mx-chip b{color:#e6eaf2;font-weight:600}" +
+  ".mx-chip .dot{width:6px;height:6px;border-radius:50%;background:#34d399}" +
+  ".mx-chip .dot.off{background:#64748b}" +
+  ".mx-nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}" +
+  ".mx-nav a{font-size:12px;color:#8b93a3;text-decoration:none;background:#11161d;border:1px solid #1f2937;border-radius:8px;padding:5px 11px;transition:all .15s}" +
+  ".mx-nav a:hover{color:#e6eaf2;border-color:#3b82f6;background:#141b26}" +
+  ".mx-card{background:#0e1319;border:1px solid #1f2937;border-radius:12px;padding:14px 16px;margin-bottom:12px}" +
+  ".mx-card h3{margin:0 0 2px;font-size:13.5px;font-weight:650;display:flex;align-items:center;gap:8px}" +
+  ".mx-card h3 .ic{width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:rgba(91,140,255,.12);flex:none}" +
+  ".mx-card h3 .ic svg{width:11px;height:11px;stroke:#7ea6ff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}" +
+  ".mx-card p.hint{margin:0 0 12px;font-size:11.5px;color:#67717f;line-height:1.5}" +
+  ".mx-card p.hint code,.mx-wl code{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);border-radius:4px;padding:0 5px;font-size:10.5px}" +
+  ".mx-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}" +
+  ".mx-in{background:#0a0e13;border:1px solid #273244;border-radius:8px;color:#e6eaf2;padding:7px 10px;font-size:13px;min-width:0;transition:border-color .15s,box-shadow .15s}" +
+  ".mx-in:focus{outline:none;border-color:#5b8cff;box-shadow:0 0 0 2px rgba(91,140,255,.15)}" +
+  ".mx-btn{background:#5b8cff;color:#fff;border:0;border-radius:8px;padding:7px 14px;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s,transform .1s}" +
+  ".mx-btn:hover{background:#4a7de8}.mx-btn:active{transform:translateY(1px)}" +
+  ".mx-btn:disabled{opacity:.45;cursor:default;transform:none}" +
+  ".mx-btn.ghost{background:transparent;border:1px solid #2a3648;color:#aab3c2}" +
+  ".mx-btn.ghost:hover{background:#141b26;color:#e6eaf2}" +
+  ".mx-btn.danger{background:transparent;border:1px solid rgba(239,68,68,.45);color:#f87171;padding:5px 10px;font-size:11.5px}" +
+  ".mx-btn.danger:hover{background:rgba(239,68,68,.08)}" +
+  ".mx-msg{font-size:12px;margin-top:9px;min-height:1.05em;font-weight:500}" +
+  ".mx-msg.err{color:#f87171}.mx-msg.ok{color:#34d399}.mx-msg.busy{color:#7ea6ff}" +
+  ".mx-wl{list-style:none;margin:10px 0 0;padding:0;max-height:220px;overflow:auto;border:1px solid #1f2937;border-radius:8px;background:#0a0e13}" +
+  ".mx-wl li{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;border-bottom:1px solid #141a23;font-size:13px}" +
   ".mx-wl li:last-child{border-bottom:0}" +
-  ".mx-wl .who{display:flex;align-items:center;gap:10px}" +
-  ".mx-av{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#2dd4bf,#5b8cff);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}" +
-  ".mx-wl .uuid{color:#5f6b7d;font-size:10.5px;font-family:ui-monospace,monospace}" +
-  ".mx-wl .mx-btn{padding:4px 11px;font-size:12px}" +
-  ".mx-wl .empty{color:#5f6b7d;font-size:13px;justify-content:center}" +
-  ".mx-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}" +
-  ".mx-grid label{font-size:11.5px;color:#8b93a3;text-transform:uppercase;letter-spacing:.06em;font-weight:600;display:block;margin-bottom:5px}" +
-  ".mx-presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}" +
-  ".mx-preset{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.3);color:#34d399;border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;font-weight:600}" +
-  ".mx-preset:hover{background:rgba(52,211,153,.16)}" +
-  ".mx-iconwrap{display:flex;align-items:center;gap:16px}" +
-  ".mx-icon{width:72px;height:72px;border-radius:14px;border:1px solid #273244;object-fit:cover;background:radial-gradient(circle at 30% 30%,#1c2530,#0a0e13);display:flex;align-items:center;justify-content:center;color:#3d4a5c;font-size:11px;text-align:center}" +
-  "textarea.mx-in{width:100%;min-height:96px;font-family:inherit;resize:vertical}" +
-  ".mx-check{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#aab3c2;cursor:pointer;user-select:none}" +
-  ".mx-check input{accent-color:#5b8cff;width:15px;height:15px}" +
-  ".mx-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:6px}" +
-  ".mx-hint-sm{font-size:11.5px;color:#5f6b7d}";
+  ".mx-wl .who{display:flex;align-items:center;gap:8px;min-width:0}" +
+  ".mx-av{width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,#2dd4bf,#5b8cff);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}" +
+  ".mx-wl .uuid{color:#4a5568;font-size:9.5px;font-family:ui-monospace,monospace}" +
+  ".mx-wl .empty{color:#4a5568;font-size:12px;justify-content:center;padding:14px}" +
+  ".mx-grid{display:grid;gap:10px;grid-template-columns:repeat(3,1fr)}" +
+  ".mx-grid label{font-size:10px;color:#67717f;text-transform:uppercase;letter-spacing:.05em;font-weight:600;display:block;margin-bottom:4px}" +
+  ".mx-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}" +
+  ".mx-preset{background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.28);color:#34d399;border-radius:999px;padding:3px 10px;font-size:11px;cursor:pointer;font-weight:600}" +
+  ".mx-preset:hover{background:rgba(52,211,153,.14)}" +
+  ".mx-iconwrap{display:flex;align-items:center;gap:12px}" +
+  ".mx-icon{width:52px;height:52px;border-radius:10px;border:1px solid #273244;object-fit:cover;background:#0a0e13;display:flex;align-items:center;justify-content:center;color:#3d4a5c;font-size:10px;text-align:center;flex:none}" +
+  "textarea.mx-in{width:100%;min-height:72px;font-family:inherit;resize:vertical}" +
+  ".mx-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#8b93a3;cursor:pointer;user-select:none;white-space:nowrap}" +
+  ".mx-check input{accent-color:#5b8cff;width:13px;height:13px}" +
+  ".mx-foot{font-size:10.5px;color:#3d4a5c;text-align:center;margin-top:8px}" +
+  ".mx-sub{border-top:1px solid #1f2937;margin-top:12px;padding-top:12px}" +
+  ".mx-sub b{font-size:12px;color:#aab3c2}";
 
 var ICONS = {
   motd: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>',
@@ -282,51 +274,52 @@ function page(ctx) {
     title: "Minecraft Extras",
     html:
       '<div class="mx-wrap">' +
-      '<div class="mx-hero"><h2>Minecraft Extras</h2>' +
-      '<p class="sub">' + esc(srvName || "Server") + ' · MOTD, icon, whitelist and plan size — no reinstall needed.</p>' +
-      '<div class="mx-chips">' +
+      '<div class="mx-top"><h2>Minecraft Extras</h2>' +
       '<span class="mx-chip"><span class="dot" id="mx-dot"></span><b id="mx-status">…</b></span>' +
       '<span class="mx-chip">RAM <b id="mx-chip-ram">—</b></span>' +
       '<span class="mx-chip">CPU <b id="mx-chip-cpu">—</b></span>' +
       '<span class="mx-chip">Disk <b id="mx-chip-disk">—</b></span>' +
-      '</div></div>' +
+      '<span class="sp"></span>' +
+      '<span style="font-size:12px;color:#67717f">' + esc(srvName || "") + '</span></div>' +
+      '<div class="mx-nav">' +
+      '<a href="#mx-motd-card">MOTD</a><a href="#mx-icon-card">Icon</a>' +
+      '<a href="#mx-wl-card">Whitelist</a><a href="#mx-size-card">Plan size</a></div>' +
 
-      '<div class="mx-card"><h3><span class="ic">' + ICONS.motd + '</span>Server MOTD</h3>' +
-      '<p class="hint">Shown in the Minecraft server list. § color codes and the two characters \\n make line breaks. Requires a restart (or /reload on some setups) to apply.</p>' +
-      '<div class="mx-row"><input id="mx-motd" class="mx-in" style="flex:1;min-width:220px" maxlength="120" placeholder="Loading…" />' +
-      '<button class="mx-btn" id="mx-motd-save">Save MOTD</button>' +
-      '<label class="mx-check"><input type="checkbox" id="mx-motd-restart" /> restart after save</label></div>' +
+      '<div class="mx-card" id="mx-motd-card"><h3><span class="ic">' + ICONS.motd + '</span>Server MOTD</h3>' +
+      '<p class="hint">Server-list message. § color codes, \n for line breaks. Needs a restart to apply.</p>' +
+      '<div class="mx-row"><input id="mx-motd" class="mx-in" style="flex:1;min-width:200px" maxlength="120" placeholder="Loading…" />' +
+      '<button class="mx-btn" id="mx-motd-save">Save</button>' +
+      '<label class="mx-check"><input type="checkbox" id="mx-motd-restart" /> restart</label></div>' +
       '<div class="mx-msg" id="mx-motd-msg"></div></div>' +
 
-      '<div class="mx-card"><h3><span class="ic">' + ICONS.icon + '</span>Server icon</h3>' +
-      '<p class="hint">PNG, 64×64 recommended, under 1&nbsp;MB. Saved as <code>server-icon.png</code> — appears in the server list within a minute, no restart needed.</p>' +
+      '<div class="mx-card" id="mx-icon-card"><h3><span class="ic">' + ICONS.icon + '</span>Server icon</h3>' +
+      '<p class="hint">PNG 64×64, under 1&nbsp;MB → <code>server-icon.png</code>. Shows in the server list within a minute.</p>' +
       '<div class="mx-iconwrap">' +
-      '<div class="mx-icon" id="mx-icon-img">no<br/>icon</div>' +
-      '<div style="flex:1;min-width:220px"><div class="mx-row"><input type="file" id="mx-icon-file" accept="image/png" class="mx-in" style="flex:1" />' +
+      '<div class="mx-icon" id="mx-icon-img">no icon</div>' +
+      '<div style="flex:1;min-width:200px"><div class="mx-row"><input type="file" id="mx-icon-file" accept="image/png" class="mx-in" style="flex:1" />' +
       '<button class="mx-btn" id="mx-icon-save">Upload</button></div>' +
       '<div class="mx-msg" id="mx-icon-msg"></div></div></div></div>' +
 
-      '<div class="mx-card"><h3><span class="ic">' + ICONS.wl + '</span>Whitelist</h3>' +
-      '<p class="hint">Players allowed to join. Names get offline-mode UUIDs automatically — for online-mode servers use <code>Name|uuid</code>. Changes need a restart or <code>/whitelist reload</code>.</p>' +
-      '<div class="mx-row"><input id="mx-wl-name" class="mx-in" style="flex:1;min-width:180px" maxlength="16" placeholder="Player name" />' +
-      '<button class="mx-btn" id="mx-wl-add">Add player</button>' +
-      '<label class="mx-check"><input type="checkbox" id="mx-wl-restart" /> restart after change</label></div>' +
+      '<div class="mx-card" id="mx-wl-card"><h3><span class="ic">' + ICONS.wl + '</span>Whitelist</h3>' +
+      '<p class="hint">Offline-mode UUIDs are derived automatically — use <code>Name|uuid</code> for online-mode. Needs restart or <code>/whitelist reload</code>.</p>' +
+      '<div class="mx-row"><input id="mx-wl-name" class="mx-in" style="flex:1;min-width:160px" maxlength="16" placeholder="Player name" />' +
+      '<button class="mx-btn" id="mx-wl-add">Add</button>' +
+      '<label class="mx-check"><input type="checkbox" id="mx-wl-restart" /> restart</label></div>' +
       '<ul class="mx-wl" id="mx-wl-list"></ul>' +
       '<div class="mx-msg" id="mx-wl-msg"></div>' +
-      '<div style="margin-top:18px;border-top:1px solid #1f2937;padding-top:16px">' +
-      '<p class="hint" style="margin-bottom:10px"><b style="color:#c7cedb">Bulk sync</b> — paste names (one per line or comma-separated, optional <code>Name|uuid</code>) to merge into the whitelist:</p>' +
-      '<textarea id="mx-wl-sync" class="mx-in" placeholder="Notch\nAlex|069a79f4-44e9-4726-a5be-fca90e38aaf5"></textarea>' +
-      '<div class="mx-row" style="margin-top:10px"><button class="mx-btn ghost" id="mx-wl-sync-btn">Sync list</button>' +
-      '<span class="mx-hint-sm" id="mx-wl-count"></span></div>' +
+      '<div class="mx-sub"><b>Bulk sync</b> <span style="font-size:11px;color:#67717f">— paste names, one per line or comma-separated, optional <code>Name|uuid</code></span>' +
+      '<textarea id="mx-wl-sync" class="mx-in" style="margin-top:8px" placeholder="Notch\nAlex|069a79f4-44e9-4726-a5be-fca90e38aaf5"></textarea>' +
+      '<div class="mx-row" style="margin-top:8px"><button class="mx-btn ghost" id="mx-wl-sync-btn">Sync list</button>' +
+      '<span style="font-size:11px;color:#4a5568" id="mx-wl-count"></span></div>' +
       '<div class="mx-msg" id="mx-wl-sync-msg"></div></div></div>' +
 
-      '<div class="mx-card"><h3><span class="ic">' + ICONS.size + '</span>Plan size — no reinstall</h3>' +
-      '<p class="hint">Resize RAM, CPU and disk without recreating the server. Files and world stay untouched; RAM/CPU limits apply live on the node.</p>' +
+      '<div class="mx-card" id="mx-size-card"><h3><span class="ic">' + ICONS.size + '</span>Plan size</h3>' +
+      '<p class="hint">Resize RAM/CPU/disk without reinstalling — world and files untouched, limits apply live.</p>' +
       '<div class="mx-grid" id="mx-resize-grid"></div>' +
       '<div class="mx-presets" id="mx-presets"></div>' +
       '<div class="mx-msg" id="mx-resize-msg"></div></div>' +
 
-      '<div class="mx-foot"><span class="mx-hint-sm">Minecraft Extras · runs entirely through your panel session</span></div>' +
+      '<div class="mx-foot">Minecraft Extras</div>' +
 
       '<scr' + 'ipt>' +
       '(function(){' +
@@ -348,7 +341,6 @@ function page(ctx) {
       'function restartIf(on){if(on){call("power",{action:"restart"}).catch(function(){});}}' +
       'function fmtMb(mb){mb=Number(mb)||0;if(mb>=1024)return (mb/1024).toFixed(mb%1024?1:0)+" GB";return mb+" MB";}' +
 
-      // ---- header stats ----' +
       'call("info").then(function(d){' +
       '  if(!d||!d.ok)return;' +
       '  $("mx-status").textContent = d.status || "—";' +
@@ -358,7 +350,6 @@ function page(ctx) {
       '  $("mx-chip-disk").textContent = fmtMb(d.diskMb);' +
       '}).catch(function(){});' +
 
-      // ---- MOTD ----' +
       'readFile("server.properties").then(function(d){' +
       '  if(d && typeof d.content === "string"){' +
       '    var m = d.content.match(/^motd\\s*=\\s*(.*)$/m);' +
@@ -376,15 +367,14 @@ function page(ctx) {
       '    else { c = c.replace(/\\s*$/, "\\n") + line + "\\n"; }' +
       '    return writeFile("server.properties", c);' +
       '  }).then(function(r){' +
-      '    if(r && r.ok !== false){ msg("mx-motd-msg","Saved" + ($("mx-motd-restart").checked?" — restarting now":" — restart the server to apply"), true); restartIf($("mx-motd-restart").checked); }' +
+      '    if(r && r.ok !== false){ msg("mx-motd-msg","Saved" + ($("mx-motd-restart").checked?" — restarting":" — restart to apply"), true); restartIf($("mx-motd-restart").checked); }' +
       '    else { msg("mx-motd-msg", (r && r.error) || "Save failed", false); }' +
       '  }).catch(function(e){ msg("mx-motd-msg", String(e), false); });' +
       '};' +
 
-      // ---- icon ----' +
       'fetch(FILES + "?path=").then(function(r){return r.json();}).then(function(d){' +
       '  var has = d && d.entries && d.entries.some(function(e){return e.name === "server-icon.png";});' +
-      '  if(has){ var ic=$("mx-icon-img"); ic.textContent="custom icon set"; ic.style.color="#34d399"; ic.style.fontSize="12px"; }' +
+      '  if(has){ var ic=$("mx-icon-img"); ic.textContent="icon set"; ic.style.color="#34d399"; ic.style.fontSize="10px"; }' +
       '}).catch(function(){});' +
       '$("mx-icon-save").onclick = function(){' +
       '  var f = $("mx-icon-file").files[0];' +
@@ -395,19 +385,18 @@ function page(ctx) {
       '  rd.onload = function(){' +
       '    var b64 = String(rd.result).split(",")[1] || "";' +
       '    writeFile("server-icon.png", b64, "base64").then(function(r){' +
-      '      if(r && r.ok !== false){ msg("mx-icon-msg","Icon uploaded — may take a minute to show in the server list.", true); setTimeout(function(){location.reload();},900); }' +
+      '      if(r && r.ok !== false){ msg("mx-icon-msg","Icon uploaded — shows in the server list within a minute.", true); setTimeout(function(){location.reload();},900); }' +
       '      else { msg("mx-icon-msg",(r&&r.error)||"Upload failed", false); }' +
       '    }).catch(function(e){ msg("mx-icon-msg", String(e), false); });' +
       '  };' +
       '  rd.readAsDataURL(f);' +
       '};' +
 
-      // ---- whitelist ----' +
       'function wlRefresh(){' +
       '  call("wlList").then(function(d){' +
       '    var ul = $("mx-wl-list"); ul.innerHTML = "";' +
       '    if(!d || !d.entries || !d.entries.length){ ul.innerHTML = \'<li class="empty">Whitelist is empty</li>\'; $("mx-wl-count").textContent=""; return; }' +
-      '    $("mx-wl-count").textContent = d.entries.length + " entr" + (d.entries.length===1?"y":"ies");' +
+      '    $("mx-wl-count").textContent = d.entries.length + " player" + (d.entries.length===1?"":"s");' +
       '    d.entries.forEach(function(e){' +
       '      var li = document.createElement("li");' +
       '      var who = document.createElement("span"); who.className="who";' +
@@ -436,13 +425,12 @@ function page(ctx) {
       '  var names = $("mx-wl-sync").value; if(!names.trim()) return;' +
       '  msg("mx-wl-sync-msg","Syncing…","busy");' +
       '  call("wlSync", {names: names, restart: $("mx-wl-restart").checked ? "1" : "0"}).then(function(r){' +
-      '    msg("mx-wl-sync-msg", r.ok ? ("Synced — added " + (r.added||0) + " new entr" + ((r.added||0)===1?"y":"ies")) : (r.error||"Failed"), r.ok);' +
+      '    msg("mx-wl-sync-msg", r.ok ? ("Synced — added " + (r.added||0) + " new") : (r.error||"Failed"), r.ok);' +
       '    if(r.ok){ $("mx-wl-sync").value=""; wlRefresh(); }' +
       '  });' +
       '};' +
       'wlRefresh();' +
 
-      // ---- resize ----' +
       'call("info").then(function(d){' +
       '  if(!d || !d.ok) return;' +
       '  var fields = [[' +
@@ -454,7 +442,7 @@ function page(ctx) {
       '  fields.forEach(function(f){' +
       '    var wrap = document.createElement("div");' +
       '    wrap.innerHTML = "<label>" + f[0] + "</label>" +' +
-      '      "<input class=\'mx-in\' type=\'number\' data-k=\'" + f[0] + "\' value=\'" + f[2] + "\' min=\'" + f[3] + "\' max=\'" + f[4] + "\' step=\'" + f[5] + "\' style=\'width:100%\' />";' +
+      '      "<input class=\'mx-in\' type=\'number\' data-k=\'" + f[0] + "\' value=\'" + f[2] + "\' min=\'" + f[3] + "\' max=\'" + f[4] + "\' step=\'" + f[5] + "\' style=\'width:100%;padding:6px 9px\' />";' +
       '    grid.appendChild(wrap);' +
       '  });' +
       '  var presets = [["1024","100","10240","Small"],["2048","200","20480","Medium"],["4096","300","40960","Large"],["8192","400","81920","XL"]];' +
