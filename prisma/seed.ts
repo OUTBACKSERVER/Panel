@@ -229,9 +229,9 @@ async function main() {
 
   // Starter products
   const products = [
-    { name: "Starter", priceCents: 399, memoryMb: 1024, cpuPercent: 100, diskMb: 10240, maxServers: 1, description: "Entry hosting plan" },
-    { name: "Standard", priceCents: 899, memoryMb: 4096, cpuPercent: 200, diskMb: 40960, maxServers: 3, description: "Everyday hosting" },
-    { name: "Pro", priceCents: 1999, memoryMb: 16384, cpuPercent: 400, diskMb: 102400, maxServers: 10, description: "Heavy workloads" },
+    { name: "Starter", priceCents: 399, currency: "AUD", memoryMb: 1024, cpuPercent: 100, diskMb: 10240, maxServers: 1, description: "Entry hosting plan" },
+    { name: "Standard", priceCents: 899, currency: "AUD", memoryMb: 4096, cpuPercent: 200, diskMb: 40960, maxServers: 3, description: "Everyday hosting" },
+    { name: "Pro", priceCents: 1999, currency: "AUD", memoryMb: 16384, cpuPercent: 400, diskMb: 102400, maxServers: 10, description: "Heavy workloads" },
   ];
   for (const p of products) {
     const existing = await prisma.product.findFirst({ where: { name: p.name } });
