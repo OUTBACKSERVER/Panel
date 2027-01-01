@@ -540,3 +540,96 @@ export async function changeServerSoftware(
   revalidatePath(`/servers/${serverId}`);
   return { ok: true };
 }
+
+// ---- Transfer a server to another node ----
+// Streams the source agent's .tar.gz export straight into the target
+// agent's /import endpoint, then repoints the DB row at the new node and
+// removes the source copy.
+
+const TRANSFER_TIMEOUT_MS = 15 * 60_000;
+
+export async function transferServer(serverId: string, targetNodeId: string): Promise<ActionResult> {
+  const user = await getUserOrNull();
+  if (!user) return { ok: false, error: "Not authenticated" };
+
+  const server = await prisma.server.findUnique({
+    where: { id: serverId },
+    include: { node: true, user: true },
+  });
+  if (!server) return { ok: false, error: "Server not found" };
+  if (!isServerOwnerOrStaff(user, server)) return { ok: false, error: "Forbidden" };
+  if (!server.node) return { ok: false, error: "Server has no node assigned" };
+  if (server.nodeId === targetNodeId) return { ok: false, error: "Server is already on that node" };
+  if (server.status === "PROVISIONING") return { ok: false, error: "Server is still provisioning" };
+
+  const target = await prisma.node.findUnique({ where: { id: targetNodeId } });
+  if (!target) return { ok: false, error: "Target node not found" };
+  if (target.maintenance || target.status !== "OPERATIONAL") {
+    return { ok: false, error: "Target node is not operational" };
+  }
+  const src = server.node;
+
+  const headersFor = (secret: string) => ({ Authorization: `Bearer ${secret}` });
+
+  // 1. Stop the server on the source so files are consistent.
+  await fetch(`${src.scheme}://${src.fqdn}/v1/servers/${server.uuid}/stop`, {
+    method: "POST",
+    headers: { ...headersFor(src.secret), "Content-Type": "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
+  }).catch(() => {});
+
+  // 2. Stream export -> import between the two agents.
+  let importRes: Response;
+  try {
+    const exp = await fetch(`${src.scheme}://${src.fqdn}/v1/servers/${server.uuid}/export`, {
+      headers: headersFor(src.secret),
+      signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
+    });
+    if (!exp.ok || !exp.body) {
+      return { ok: false, error: `Source export failed (${exp.status})` };
+    }
+    importRes = await fetch(`${target.scheme}://${target.fqdn}/v1/servers/${server.uuid}/import`, {
+      method: "POST",
+      headers: { ...headersFor(target.secret), "Content-Type": "application/octet-stream" },
+      body: exp.body,
+      // @ts-expect-error Node fetch requires duplex for streaming bodies
+      duplex: "half",
+      signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
+    });
+  } catch (e) {
+    return { ok: false, error: `Transfer failed: ${e instanceof Error ? e.message : "node unreachable"}` };
+  }
+
+  const importBody = (await importRes.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+  if (!importRes.ok || importBody.ok === false) {
+    return { ok: false, error: `Target import failed: ${importBody.error ?? importRes.status}` };
+  }
+
+  // 3. Repoint the server at the new node. The agent already provisioned
+  //    the container from the spec.json inside the archive.
+  await prisma.server.update({
+    where: { id: server.id },
+    data: { nodeId: target.id, status: "STARTING" },
+  });
+
+  // 4. Remove the source copy.
+  await fetch(`${src.scheme}://${src.fqdn}/v1/servers/${server.uuid}/delete`, {
+    method: "POST",
+    headers: { ...headersFor(src.secret), "Content-Type": "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(AGENT_TIMEOUT_MS),
+  }).catch(() => {});
+
+  await prisma.notification.create({
+    data: {
+      userId: server.userId,
+      title: "Server transferred",
+      body: `"${server.name}" was moved from ${src.name} to ${target.name}. It will restart on the new node.`,
+      type: "server",
+    },
+  });
+  await audit(user.id, "server.transfer", "server", serverId, { from: src.name, to: target.name }, await clientIp());
+  revalidatePath(`/servers/${serverId}`);
+  return { ok: true };
+}

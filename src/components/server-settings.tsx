@@ -7,6 +7,7 @@ import {
   serverAction,
   updateServerSettings,
   changeServerSoftware,
+  transferServer,
 } from "@/lib/actions/servers";
 import { btnDanger, btnPrimary, Card, inputClass } from "@/components/ui";
 
@@ -34,6 +35,8 @@ export function ServerSettings({
   software,
   notifyPrefs,
   restartDaily,
+  transferNodes = [],
+  currentNodeName = null,
 }: {
   serverId: string;
   initial: { name: string; description: string; crashRecovery: boolean };
@@ -41,6 +44,8 @@ export function ServerSettings({
   software?: { gameSlug: string | null; current: string | null; version: string | null };
   notifyPrefs?: Record<string, boolean>;
   restartDaily?: string;
+  transferNodes?: { id: string; name: string; location: string }[];
+  currentNodeName?: string | null;
 }) {
   const isMinecraftJava = software?.gameSlug === "minecraft-java";
   const [swType, setSwType] = useState(software?.current ?? "PAPER");
@@ -56,6 +61,8 @@ export function ServerSettings({
     backup: notifyPrefs?.backup ?? false,
   });
   const [dailyRestart, setDailyRestart] = useState(restartDaily ?? "");
+  const [targetNode, setTargetNode] = useState("");
+  const [transferPending, setTransferPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -298,6 +305,64 @@ export function ServerSettings({
               {swPending ? "Applying…" : "Change software"}
             </button>
           )}
+        </Card>
+      )}
+
+      {canManage && transferNodes.length > 0 && (
+        <Card>
+          <h2 className="mb-1 font-semibold">Transfer to another node</h2>
+          <p className="mb-4 text-sm text-muted">
+            Move this server{currentNodeName ? ` off ${currentNodeName}` : ""} to a different node.
+            All files (world, plugins, configs) are copied over and the server restarts on the new
+            node. The copy on {currentNodeName ?? "the current node"} is deleted after a successful
+            transfer — this can take a while for large worlds.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={targetNode}
+              onChange={(e) => setTargetNode(e.target.value)}
+              disabled={transferPending}
+              className={`${inputClass} max-w-xs`}
+            >
+              <option value="">Select destination node…</option>
+              {transferNodes.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.name}{n.location ? ` — ${n.location}` : ""}
+                </option>
+              ))}
+            </select>
+            <button
+              disabled={transferPending || !targetNode}
+              onClick={() => {
+                const dest = transferNodes.find((n) => n.id === targetNode);
+                if (
+                  dest &&
+                  confirm(
+                    `Transfer "${initial.name}" to ${dest.name}? The server will be stopped, copied, restarted on the new node, and removed from ${currentNodeName ?? "the current node"}.`,
+                  )
+                ) {
+                  setError(null);
+                  setNotice(null);
+                  setTransferPending(true);
+                  startTransition(async () => {
+                    const res = await transferServer(serverId, targetNode);
+                    setTransferPending(false);
+                    if (res.ok) {
+                      setNotice(`Transfer to ${dest.name} complete — the server is restarting.`);
+                      setTargetNode("");
+                      router.refresh();
+                    } else {
+                      setError(res.error ?? "Transfer failed");
+                    }
+                  });
+                }
+              }}
+              className={btnPrimary}
+            >
+              {transferPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {transferPending ? "Transferring…" : "Transfer server"}
+            </button>
+          </div>
         </Card>
       )}
 

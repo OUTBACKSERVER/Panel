@@ -50,6 +50,14 @@ export default async function ServerDetailPage({ params }: { params: Promise<{ i
 
   const canManage = isServerOwnerOrStaff(user, server);
 
+  const transferNodes = server.nodeId
+    ? await prisma.node.findMany({
+        where: { id: { not: server.nodeId }, maintenance: false, status: "OPERATIONAL" },
+        select: { id: true, name: true, location: true },
+        orderBy: { name: "asc" },
+      })
+    : [];
+
   // Resolve which game/loader this server runs so plugins can target them.
   const { gameSlug, loader, version } = await resolveServerGame(server);
   const pluginTabDefs = await Promise.all(
@@ -226,6 +234,8 @@ export default async function ServerDetailPage({ params }: { params: Promise<{ i
           : {}
       }
       restartDaily={server.restartDaily}
+      transferNodes={transferNodes}
+      currentNodeName={server.node?.name ?? null}
       software={{ gameSlug, current: loader?.toUpperCase() ?? null, version }}
     />
   );
