@@ -26,6 +26,7 @@ import {
   Store,
   HardDrive,
   Cpu,
+  BookOpen,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ interface NavItem {
 }
 
 const STATUS_URL = process.env.NEXT_PUBLIC_STATUS_URL ?? "";
+const WEBSITE_URL = process.env.NEXT_PUBLIC_WEBSITE_URL ?? "";
 
 const customerNav: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -46,6 +48,7 @@ const customerNav: NavItem[] = [
   { href: "/vps", label: "My VPS", icon: HardDrive },
   { href: "/dedicated", label: "Dedicated Servers", icon: Cpu },
   { href: STATUS_URL || "/status", label: "Status", icon: Activity, external: Boolean(STATUS_URL) },
+  { href: WEBSITE_URL ? `${WEBSITE_URL}/docs` : "/docs", label: "Docs", icon: BookOpen, external: Boolean(WEBSITE_URL) },
   { href: "/support", label: "Support", icon: LifeBuoy },
   { href: "/plugins", label: "Marketplace", icon: Store },
   { href: "/billing", label: "Billing", icon: CreditCard },
@@ -66,6 +69,7 @@ const adminNav: NavItem[] = [
   { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
   { href: "/admin/settings", label: "Settings", icon: Settings },
   { href: "/admin/plugins", label: "Plugins", icon: Puzzle },
+  { href: WEBSITE_URL ? `${WEBSITE_URL}/docs` : "/docs", label: "Docs", icon: BookOpen, external: Boolean(WEBSITE_URL) },
 ];
 
 export function Sidebar({ isAdmin, username, pluginNav = [], panelName = "OutbackServers" }: { isAdmin: boolean; username: string; pluginNav?: { label: string; href: string; plugin: string }[]; panelName?: string }) {
