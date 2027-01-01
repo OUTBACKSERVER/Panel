@@ -526,6 +526,8 @@ export interface PluginServerContext {
   gameSlug: string | null;
   loader: string | null;
   version?: string | null;
+  userId?: string;
+  isStaff?: boolean;
 }
 
 export async function renderPluginPage(
@@ -607,6 +609,9 @@ function buildContext(plugin: PluginInfo, server?: PluginServerContext): Record<
   if (server) {
     ctx.server = server;
     ctx.serverId = server.id;
+    if (server.userId || server.isStaff !== undefined) {
+      ctx.user = { id: server.userId ?? null, isStaff: server.isStaff === true };
+    }
   }
   if (perms.has("panel.read") || perms.has("panel.write")) {
     ctx.panel = {

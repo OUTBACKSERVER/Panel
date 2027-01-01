@@ -30,6 +30,8 @@ async function authorize(dir: string, serverId: string) {
     gameSlug: game.gameSlug,
     loader: game.loader,
     version: game.version,
+    userId: sess.user.id,
+    isStaff: sess.user.role !== "USER",
   });
   return { server, runtime, ctx };
 }

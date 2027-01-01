@@ -1,0 +1,24 @@
+{
+  "id": "mc-extras",
+  "name": "Minecraft Extras",
+  "version": "1.0.0",
+  "description": "MOTD editor, server icon upload, whitelist sync and plan resizing for Minecraft servers.",
+  "permissions": [
+    "panel.read",
+    "panel.write",
+    "http"
+  ],
+  "ui": {
+    "serverTabs": [
+      {
+        "label": "MC Extras",
+        "page": "extras",
+        "games": [
+          "minecraft-java",
+          "minecraft-bedrock"
+        ],
+        "loaders": []
+      }
+    ]
+  }
+}
